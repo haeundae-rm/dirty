@@ -121,6 +121,7 @@
     A.knownNames().forEach(add);
     return out;
   }
+  function isHm(n) { try { return !!(window.SupShim && SupShim.roster && SupShim.roster.isHm && SupShim.roster.isHm(n)); } catch (e) { return false; } }   // 🧹 하우스맨 (12/5)
   function hiddenName(n) { try { return (SupShim.roster.get().hide || []).indexOf(n) >= 0; } catch (e) { return false; } }
   // 한 글자만 다른 같은 길이 이름 (예: 정명애 → 정명예) — 오타 고치기 후보
   function oneOff(a, b) {
@@ -187,7 +188,7 @@
       names().map(function (n) {
         var s = K.pick[n], no = s === 'd' ? ws.indexOf(n) + 1 : 0;
         if (K.delMode && !s) return '<button data-dz="drop" data-v="' + esc(n) + '" class="x">✕ ' + esc(n) + '</button>';
-        return '<button data-dz="who" data-v="' + esc(n) + '" class="' + (s === 'd' ? 'd' : s === 'e' ? 'e' : '') + '">' + (s === 'd' ? '<em>' + no + '</em>🛏 ' : s === 'e' ? '🧰 ' : '') + esc(n) + '</button>';
+        return '<button data-dz="who" data-v="' + esc(n) + '" class="' + (s === 'd' ? 'd' : s === 'e' ? 'e' : '') + '">' + (s === 'd' ? '<em>' + no + '</em>🛏 ' : s === 'e' ? '🧰 ' : '') + esc(n) + (isHm(n) ? ' <small>하우스맨</small>' : '') + '</button>';
       }).join('') + '</div>' + (es.length ? '<div class="dz-memo">' + es.map(function (n) {
         return '<label><span>🧰 ' + esc(n) + '</span><input data-dz="memo" data-v="' + esc(n) + '" maxlength="30" placeholder="비고 (예: 단체 침구)" value="' + esc(K.memo[n] || '') + '"></label>';
       }).join('') + '</div>' : '') + '<div class="dz-add"><input data-dz="newname" maxlength="20" placeholder="새 이름" value="' + esc(K.extra) + '"><button data-dz="addname">+ 추가</button><button data-dz="delmode"' + (K.delMode ? ' class="on"' : '') + '>' + (K.delMode ? '다 됐어요' : '이름 빼기') + '</button></div>' +

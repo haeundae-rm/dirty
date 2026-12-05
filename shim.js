@@ -8,7 +8,7 @@
 // 관리자 확인은 Firebase 로그인(소장·부소장 계정) + 보안 규칙. 화면의 adminTok 은 '관리자 모드' 표시용 값일 뿐
 (function () {
   'use strict';
-  var APP_VER = '2026.11.26-2';
+  var APP_VER = '2026.12.05-1';
   var TZ = 'Asia/Seoul';
   var API_URL = 'https://script.google.com/macros/s/AKfycbyPvhvScAcDfGqyxdK9pvr8vtewfjAkHsbRBiN04GCNbzE4HL_zZHODWPPb4xUHQb0LCw/exec';
   var ADMINS = { '소장': 'unieshaeundae+admin@gmail.com', '부소장': 'unieshaeundae+sub@gmail.com', '하우스키퍼': 'unieshaeundae+hk@gmail.com' };   // 하우스키퍼 = 야간 공용 계정 (2026-11-19, 관리자 화면 같음, 비밀번호 따로)
@@ -496,12 +496,15 @@
     // 관리자 '정비보조 명단' (11/8)
     roster: {
       recent: function () { return ((S.names && S.names.names) || []).slice(); },
-      get: function () { var r = S.roster || {}; return { add: (r.add || []).slice(), hide: (r.hide || []).slice() }; },
+      get: function () { var r = S.roster || {}; return { add: (r.add || []).slice(), hide: (r.hide || []).slice(), hm: (Array.isArray(r.hm) ? r.hm : []).slice() }; },
       names: function () { return rosterNames(); },
-      save: function (add, hide) {
+      // 🧹 하우스맨 (12/5 소장님): 명단 「하우스맨」 탭에 올린 분 = roster.hm — 더티 · 기타 작업만, 출근 · 퇴근 버튼 없음
+      isHm: function (n) { var r = S.roster || {}; return Array.isArray(r.hm) && r.hm.indexOf(String(n || '').trim()) >= 0; },
+      save: function (add, hide, hm) {
         if (!S.admin || !S.user) return Promise.reject(new Error('관리자 로그인이 필요해요'));
-        S.roster = { add: add.slice(), hide: hide.slice() }; changed();
-        return S.store.set('sup_meta/roster', { add: add, hide: hide, at: S.store.SERVER_TIME, uid: S.user.uid });
+        if (!Array.isArray(hm)) hm = (S.roster && Array.isArray(S.roster.hm)) ? S.roster.hm.slice() : [];   // hm 을 안 주면 있던 그대로
+        S.roster = { add: add.slice(), hide: hide.slice(), hm: hm.slice() }; changed();
+        return S.store.set('sup_meta/roster', { add: add, hide: hide, hm: hm, at: S.store.SERVER_TIME, uid: S.user.uid });
       }
     },
     // 직원 명단 (11/12, staff/{id} — 관리자만, 규칙 v11): 메뉴를 열 때 한 번 읽음(실시간 구독 안 함)
