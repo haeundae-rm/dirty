@@ -133,6 +133,8 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
 .kpi .line{font-size:15px}
 .kpi .line b{font-family:var(--f-num)}
 .kpi .tip{font-size:13px;color:var(--muted)}
+.hmnote{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#EEF3F9;color:var(--navy);font:700 14px var(--f-body)}
+.hmtag{font-weight:700;font-size:12px;color:#fff;background:#5D6D7E;border-radius:99px;padding:1px 8px;vertical-align:middle}
 .addw{align-self:flex-start;border:0;background:var(--navy);color:#fff;border-radius:12px;padding:12px 16px;font:700 15px var(--f-body);cursor:pointer}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
@@ -247,7 +249,7 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
  .amode{flex-wrap:wrap}.amode>span{flex:1 1 100%;order:3}.amode button{white-space:nowrap;flex:0 0 auto}
 }
 </style>
-<link rel="stylesheet" href="aplus.css?v=2026.11.26-2">
+<link rel="stylesheet" href="aplus.css?v=2026.12.05-1">
 </head>
 <body>
 <header class="top">
@@ -258,11 +260,11 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
 </header>
 <main id="main"><div class="notice"><strong>오늘 배정을 불러오고 있어요.</strong></div></main>
 <div id="sheet"></div>
-<script src="server.js?v=2026.11.26-2"></script>
-<script src="act.js?v=2026.11.26-2"></script>
-<script src="autosup.js?v=2026.11.26-2"></script>
-<script src="autoreload.js?v=2026.11.26-2"></script>
-<script src="shim.js?v=2026.11.26-2"></script>
+<script src="server.js?v=2026.12.05-1"></script>
+<script src="act.js?v=2026.12.05-1"></script>
+<script src="autosup.js?v=2026.12.05-1"></script>
+<script src="autoreload.js?v=2026.12.05-1"></script>
+<script src="shim.js?v=2026.12.05-1"></script>
 <script>
 var plan = null, checks = {}, tab = null, dlg = null, busyChg = false, pver = 0;  // pver: 담당 변경 횟수. 변경 전에 출발한 응답의 담당 정보는 버림
 var openCards = {}, openSecs = {};
@@ -366,7 +368,7 @@ function render(){
   var act = active();
   if (!adminTok) {   // 근무자 모드: 이 휴대폰 주인 화면만
     var mw = me ? workerOf(me) : null;
-    if (!mw && me && known(me)) { $('#tabs').innerHTML = meBar(me, false); $('#main').innerHTML = attCard(me, null) + '<div class="notice"><strong>오늘 더티 담당 명단에는 없어요.</strong><br>출근·퇴근 체크는 여기서 하시면 돼요. 더티를 맡게 되면 관리자가 추가해 줘요.</div>'; return; }
+    if (!mw && me && known(me)) { $('#tabs').innerHTML = meBar(me, false); $('#main').innerHTML = attCard(me, null) + '<div class="notice"><strong>오늘 더티 담당 명단에는 없어요.</strong><br>'+(isHm(me) ? '' : '출근·퇴근 체크는 여기서 하시면 돼요. ')+'더티를 맡게 되면 관리자가 추가해 줘요.</div>'; return; }
     if (!mw) { $('#tabs').innerHTML = ''; renderPicker(); return; }
     tab = me;
     $('#tabs').innerHTML = meBar(me, mw.ended, mw.color);
@@ -388,11 +390,13 @@ function render(){
 }
 
 function meBar(n, ended, color){
-  return '<div class="mebar"><span class="mechip"><span class="dot" style="background:'+esc(color || '#5D6D7E')+'"></span>'+esc(n)+' 님'+(ended ? ' (종료)' : '')+'</span><button class="mywork" data-mywork="1">내 근무</button><button class="rename" data-rename="1">이름 바꾸기</button></div>';
+  return '<div class="mebar"><span class="mechip"><span class="dot" style="background:'+esc(color || '#5D6D7E')+'"></span>'+esc(n)+' 님'+(ended ? ' (종료)' : '')+'</span>'+(isHm(n) ? '' : '<button class="mywork" data-mywork="1">내 근무</button>')+'<button class="rename" data-rename="1">이름 바꾸기</button></div>';
 }
 // 출퇴근 카드 (근무자 화면 맨 위)
+function isHm(n){ try { return !!(window.SupShim && SupShim.roster && SupShim.roster.isHm(n)); } catch (e) { return false; } }   // 🧹 하우스맨 (12/5): 명단 하우스맨 탭에 올린 분
 function attCard(n, w){
   var a = attOf(n) || {};
+  if (isHm(n) && !a.in) return '<div class="hmnote">🧹 하우스맨 · 출근·퇴근 체크 없이 더티 · 기타 작업만 해요</div>';   // 12/5 소장님: 출근하기 · 퇴근하기 안 보임
   if (!a.in) return '<section class="att"><div class="h">오늘 출근 체크 전이에요<small>출근하면 눌러 주세요. 시각은 자동으로 기록돼요.</small></div><button class="attbtn in" data-att="in">출근하기</button></section>';
   if (a.out) return '<section class="att off"><div class="now">출근 <b>'+esc(a.in)+'</b> · 퇴근 <b>'+esc(a.out)+'</b> · 오늘도 수고하셨어요 🎉</div><div class="row"><button class="attbtn sub" data-att="unout">퇴근 취소</button></div></section>';
   return '<section class="att on"><div class="now">✅ 출근 <b>'+esc(a.in)+'</b> · 지금 하는 일 <b>'+esc(taskLab(a.task))+'</b>'+(a.memo ? ' <small style="color:var(--muted)">('+esc(a.memo)+')</small>' : '')+'</div>'+
@@ -405,6 +409,7 @@ function attAdminHtml(){
   (plan.workers || []).forEach(function(w){ if (names.indexOf(w.name) < 0) names.push(w.name); });
   Object.keys(att).forEach(function(n){ if (names.indexOf(n) < 0 && att[n].in) names.push(n); });
   if (plan.noPlan) (plan.known || []).forEach(function(n){ if (names.indexOf(n) < 0) names.push(n); });   // 배분 전: 최근 근무자도 보여서 대신 출근 입력 가능
+  names = names.filter(function(n){ return !isHm(n) || (att[n] && att[n].in); });   // 🧹 하우스맨은 출퇴근 기록 없음 (12/5)
   var inN = names.filter(function(n){ return att[n] && att[n].in; }).length;
   var noOut = names.filter(function(n){ return att[n] && att[n].in && !att[n].out; });
   var late = nowHM() >= '17:00';
@@ -605,7 +610,7 @@ function renderAdmin(){
       return '<div class="'+(n && d > n ? 'ov' : n && d >= n ? 'ok' : '')+'"><span>'+esc(m.name)+' · '+esc(m.floors)+(m.taken ? ' <b style="color:'+esc(w.color)+'">'+(autoTaken(m) ? '자동' : '추가')+'</b>' : '')+
         (lastH ? ' <small>('+esc(lastH.from)+'→)</small>' : '')+'</span><span>'+right+'</span></div>';
     }).join('');
-    return '<div class="card"><h3><i style="background:'+esc(w.color)+'"></i>'+esc(w.name)+(w.added ? ' <small style="font-weight:500;color:var(--muted)">추가 인원</small>' : '')+'</h3>'+
+    return '<div class="card"><h3><i style="background:'+esc(w.color)+'"></i>'+esc(w.name)+(isHm(w.name) ? ' <small class="hmtag">하우스맨</small>' : '')+(w.added ? ' <small style="font-weight:500;color:var(--muted)">추가 인원</small>' : '')+'</h3>'+
       '<div class="big">'+s.rem+'<small>실 남음 · 완료 '+s.done+' / '+s.target+'</small></div><div class="meter" style="--wc:'+esc(w.color)+'"><i style="width:'+pct+'%"></i></div>'+
       '<div class="rows">'+(rows || '<div><span style="color:var(--muted)">담당 메이드 없음</span><span></span></div>')+'</div>'+
       (act.length > 1 ? '<button class="ghost end" data-endw="'+esc(w.name)+'"'+(busyChg ? ' disabled' : '')+'>근무 종료</button>' : '')+'</div>';
@@ -614,7 +619,7 @@ function renderAdmin(){
   var chg = (plan.changes || []).slice().reverse();
   var feed = Object.keys(checks).map(function(k){ return checks[k]; }).sort(function(a, b){ return String(b.at).localeCompare(String(a.at)); }).slice(0, 12);
   $('#main').innerHTML = '<div class="amode"><b>관리자 모드</b><span>근무자 탭에서 객실을 누르면 대신 체크할 수 있어요.</span><button class="ghost" data-admin-off="1">관리자 모드 끄기</button></div><div class="greet"><h2>진행 현황</h2><p>실시간으로 바뀌어요. 기록은 1~2분 안에 구글 시트 \'체크\'·\'변경\'·\'근태\' 탭에도 남아요.<span class="relay"></span></p></div>'+kpi+
-    reqAdminHtml()+autoHtml()+attAdminHtml()+'<button class="addw" data-addw="1"'+(busyChg ? ' disabled' : '')+'>+ 정비보조 추가</button><div class="grid">'+cards+'</div>'+
+    reqAdminHtml()+autoHtml()+attAdminHtml()+'<button class="addw" data-addw="1"'+(busyChg ? ' disabled' : '')+'>+ 정비보조 · 하우스맨 추가</button><div class="grid">'+cards+'</div>'+
     (etcW.length ? '<p class="ended">🧰 기타 업무 중: '+etcW.map(function(w){ var a = attOf(w.name) || {}; return esc(w.name)+(a.memo ? '('+esc(a.memo)+')' : ''); }).join(', ')+'</p>' : '')+
     (ended.length ? '<p class="ended">근무 종료: '+ended.map(function(w){ return esc(w.name)+' (체크 '+doneBy(w.name)+'실)'; }).join(', ')+'</p>' : '')+
     '<p class="sec">오늘 담당 변경 '+chg.length+'건</p><div class="card">'+(chg.length ? '<ul class="feed">'+chg.map(function(c){ return '<li><time>'+hm(c.at)+'</time><span>'+chgText(c)+'</span></li>'; }).join('')+'</ul>' : '<span style="color:var(--muted);font-size:13px">변경된 담당이 없어요.</span>')+'</div>'+
@@ -796,7 +801,7 @@ function drawDlg(){
     body = '<h3>'+esc(m.worker)+' 님 담당 '+esc(m.name)+' 님을 넘겨받을까요?</h3><p>'+esc(m.floors)+' · 목표 '+m.dirty+'실 중 남은 '+remOf(m)+'실이 '+esc(tab)+' 님 몫이 돼요. 이미 체크한 '+doneOf(m)+'실은 체크한 사람 실적으로 남아요.</p>'+
       errHtml()+btns('취소', '넘겨받기', true);
   } else if (k === 'addw') {
-    body = '<h3>정비보조 인원 추가</h3><p>오늘만 추가돼요. 확정하면 남은 더티를 고르게 나누는 안을 보여 드려요.</p>'+
+    body = '<h3>정비보조 · 하우스맨 인원 추가</h3><p>오늘만 추가돼요. 확정하면 남은 더티를 고르게 나누는 안을 보여 드려요.</p>'+
       '<label for="wname">추가할 분 성함</label><input id="wname" type="text" maxlength="20" autocomplete="off" placeholder="예: 홍길동" value="'+esc(dlg.name)+'">'+
       errHtml()+btns('취소', '확정', validName(dlg.name));
   } else if (k === 'split') {
@@ -1697,36 +1702,40 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
 </script>
 
 <script>SupShim.post();</script>
-<script src="distcalc.js?v=2026.11.26-2"></script>
-<script src="dist.js?v=2026.11.26-2"></script>
-<script src="staff.js?v=2026.11.26-2"></script>
+<script src="distcalc.js?v=2026.12.05-1"></script>
+<script src="dist.js?v=2026.12.05-1"></script>
+<script src="staff.js?v=2026.12.05-1"></script>
 <script>
 /* 정비보조 명단 (2026-11-12): 직원 명단(staff, 직종 '정비보조')을 관리자가 관리 → 저장할 때 근무자 이름 고르기 목록(sup_meta/roster)도 맞춤
    재직·입사 진행 = 이름 목록에 넣음, 퇴사 = 이름 목록에서 뺌. 최근 근무했는데 명단에 없는 이름은 눌러서 추가 */
 (function(){
   try {
     if (typeof render !== 'function' || !window.SupShim || !SupShim.staff || !window.StaffBook) return;
-    var JOB = '정비보조';
+    var JOB = '정비보조', JOBS = ['정비보조', '하우스맨'];   // 12/5 소장님: 하우스맨 탭 — 하우스맨도 더티 · 기타 작업 (출근 · 퇴근 버튼 없음)
     var prev = render;
     render = function(){ prev.apply(this, arguments); try { put(); } catch (e) {} };
     function put(){
       var am = document.querySelector('#main .amode');
-      if (am && adminTok && !am.querySelector('.sb-open')) am.insertAdjacentHTML('beforeend', '<button class="ghost sb-open" data-sbopen="1">👥 정비보조 명단</button>');
+      if (am && adminTok && !am.querySelector('.sb-open')) am.insertAdjacentHTML('beforeend', '<button class="ghost sb-open" data-sbopen="1">👥 정비보조 · 하우스맨 명단</button>');
     }
     function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function sync(list, info){
-      var active = [], gone = [], rm = info && info.removed ? String(info.removed).trim() : '';
-      list.forEach(function(p){ var n = String(p.name || '').trim(); if (!n) return; if ((p.status || '재직') === '퇴사') gone.push(n); else active.push(n); });
+      var active = [], gone = [], hmA = [], rm = info && info.removed ? String(info.removed).trim() : '';
+      list = list.filter(function(p){ return JOBS.indexOf(p.job) >= 0; });
+      list.forEach(function(p){ var n = String(p.name || '').trim(); if (!n) return; if ((p.status || '재직') === '퇴사') gone.push(n); else { active.push(n); if (p.job === '하우스맨') hmA.push(n); } });
+      var supA = list.filter(function(p){ return p.job === JOB && (p.status || '재직') !== '퇴사'; }).map(function(p){ return String(p.name || '').trim(); });
+      var hm = hmA.filter(function(n, i, a){ return a.indexOf(n) === i && supA.indexOf(n) < 0; }).sort();   // 하우스맨 = 하우스맨 탭 재직 · 입사 진행 (정비보조에도 있으면 정비보조로)
       if (info && info.renamedFrom) gone.push(String(info.renamedFrom).trim());   // 11/14: 이름 고침 → 예전 이름은 목록에서 뺌
       gone = gone.filter(function(n){ return active.indexOf(n) < 0; });
       var g = SupShim.roster.get();
       var add = g.add.concat(active).filter(function(n, i, a){ return a.indexOf(n) === i && gone.indexOf(n) < 0 && (n !== rm || active.indexOf(n) >= 0); });   // 명단에서 지운 분은 직접 넣은 이름에서도 뺌
       var hide = g.hide.filter(function(n){ return active.indexOf(n) < 0; }).concat(gone).filter(function(n, i, a){ return a.indexOf(n) === i; });
-      if (JSON.stringify(add) === JSON.stringify(g.add) && JSON.stringify(hide) === JSON.stringify(g.hide)) return;
-      SupShim.roster.save(add, hide).then(null, function(e){ try { note('⚠ 이름 목록 맞추기 실패: ' + (e && (e.code || e.message) || e)); } catch (x) {} });
+      if (JSON.stringify(add) === JSON.stringify(g.add) && JSON.stringify(hide) === JSON.stringify(g.hide) && JSON.stringify(hm) === JSON.stringify(g.hm || [])) return;
+      SupShim.roster.save(add, hide, hm).then(null, function(e){ try { note('⚠ 이름 목록 맞추기 실패: ' + (e && (e.code || e.message) || e)); } catch (x) {} });
       try { render(); } catch (e) {}
     }
-    function extra(list){
+    function extra(list, part){
+      if (part && part !== JOB) return '';   // 「명단에 아직 없는 이름」은 정비보조 탭에만
       var have = {}; list.forEach(function(p){ have[String(p.name || '').replace(/\s+/g, '')] = 1; });
       var miss = SupShim.roster.names().filter(function(n){ return !have[String(n).replace(/\s+/g, '')]; });
       if (!miss.length) return '';
@@ -1734,8 +1743,8 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
         '<div class="sb-chips">' + miss.map(function(n){ return '<button data-sb="prefill" data-v="' + esc(n) + '">＋ ' + esc(n) + '</button>'; }).join('') + '</div></section>';
     }
     function open(){
-      StaffBook.open({ job: JOB, title: '👥 정비보조 명단', gradeHint: '없으면 비워 두세요',
-        api: { list: function(){ return SupShim.staff.list(JOB); }, save: SupShim.staff.save, del: SupShim.staff.del, newId: SupShim.staff.newId },
+      StaffBook.open({ jobs: JOBS, partTabs: true, title: '👥 정비보조 · 하우스맨 명단', gradeHint: '없으면 비워 두세요',
+        api: { list: function(){ return Promise.all(JOBS.map(function(j){ return SupShim.staff.list(j); })).then(function(r){ var seen = {}; return [].concat.apply([], r).filter(function(p){ if (!p || seen[p.id] || JOBS.indexOf(p.job) < 0) return false; seen[p.id] = 1; return true; }); }).then(function(xs){ try { sync(xs, {}); } catch (e) {} return xs; }); } /* 12/5: 열 때도 한 번 맞춤 (입퇴사 앱에서 온 하우스맨도 바로) */, save: SupShim.staff.save, del: SupShim.staff.del, newId: SupShim.staff.newId },
         extra: extra, onChange: sync,
         errExtra: function(){ return '<p class="sb-tip">규칙 게시 전에는 예전 이름 목록 화면을 쓸 수 있어요.</p><button class="sb-go sb-2" style="width:100%;margin-top:8px" data-rsold="1">예전 이름 목록 열기</button>'; } });
     }
@@ -1802,6 +1811,6 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
   } catch (e) {}
 })();
 </script>
-<script type="module" src="boot.js?v=2026.11.26-2"></script>
+<script type="module" src="boot.js?v=2026.12.05-1"></script>
 </body>
 </html>

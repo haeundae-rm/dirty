@@ -2,7 +2,8 @@
  * 데이터는 하나: Firestore staff/{id} — 이름·직종·등급·근무조·입사일·퇴사일·상태 + 출처(입퇴사 앱 / 직접)
  * 화면은 앱마다 자기 직종만: StaffBook.open({ job:'룸메이드', title, api:{list,save,del,newId}, extra, onChange })
  *   관리자 허브(객실 통합 관리)는 전 파트: StaffBook.open({ jobs:['룸메이드','정비보조',…], … }) → 위에 파트 칩, 추가·붙여넣기에 직종
- *   - 레포트 앱 = 룸메이드, 정비 지원 앱 = 정비보조. 미화·사우나·하우스맨·오더테이커는 데이터만 쌓이고 (나중에 통합 관리 앱에서 같이 봄)
+ *   partTabs:true (12/5) — jobs 를 탭처럼: '전 파트' 없이 첫 직종부터, 탭마다 「＋ (직종) 추가」. 정비 지원 앱 = 정비보조 · 하우스맨 두 탭
+ *   - 레포트 앱 = 룸메이드, 정비 지원 앱 = 정비보조(+하우스맨 탭). 미화·사우나·하우스맨·오더테이커는 데이터만 쌓이고 (나중에 통합 관리 앱에서 같이 봄)
  * 새 입사자는 입퇴사 앱(HrStaff.gs)이 1시간마다 보내 줌. 기존 직원·본사 입사일 자료는 '엑셀 붙여넣기'
  * 읽기는 화면을 열 때 한 번 (실시간 구독 안 함). 읽기·쓰기 모두 관리자만 (규칙 v11)
  * ※ 고칠 때는 두 저장소(haeundae-rm/rm app/staff.js · haeundae-rm/dirty staff.js)를 같이 */
@@ -49,7 +50,7 @@
   // ---------- 열기 · 닫기
   function open(cfg) {
     C = cfg; close(true);
-    F = { list: null, all: null, err: '', loading: true, tab: '재직', part: cfg.part || '', q: '', edit: null, paste: null, saving: false, msg: '' };
+    F = { list: null, all: null, err: '', loading: true, tab: '재직', part: cfg.part || (cfg.partTabs && cfg.jobs ? cfg.jobs[0] : ''), q: '', edit: null, paste: null, saving: false, msg: '' };
     var box = document.createElement('div'); box.className = 'sb'; box.id = 'sb'; document.body.appendChild(box);
     document.body.classList.add('sb-lock');
     draw(); load();
@@ -88,8 +89,8 @@
     var parts = '';
     if (C.jobs) {
       var pc = {}; F.list.forEach(function (p) { if (stateOf(p) === '퇴사') return; var j = p.job || '미정'; pc[j] = (pc[j] || 0) + 1; });
-      var names = C.jobs.concat(Object.keys(pc).filter(function (j) { return C.jobs.indexOf(j) < 0; }));
-      parts = '<div class="sb-parts"><button data-sb="part" data-v="" aria-pressed="' + (!F.part) + '">전 파트<b>' + F.list.filter(function (p) { return stateOf(p) !== '퇴사'; }).length + '</b></button>' +
+      var names = C.partTabs ? C.jobs : C.jobs.concat(Object.keys(pc).filter(function (j) { return C.jobs.indexOf(j) < 0; }));
+      parts = '<div class="sb-parts' + (C.partTabs ? ' sb-ptabs' : '') + '">' + (C.partTabs ? '' : '<button data-sb="part" data-v="" aria-pressed="' + (!F.part) + '">전 파트<b>' + F.list.filter(function (p) { return stateOf(p) !== '퇴사'; }).length + '</b></button>') +
         names.map(function (j) { return '<button data-sb="part" data-v="' + esc(j) + '" aria-pressed="' + (F.part === j) + '">' + esc(j) + '<b>' + (pc[j] || 0) + '</b></button>'; }).join('') + '</div>';
     }
     var all = F.list.filter(inPart), cnt = { '전체': all.length };
@@ -98,13 +99,13 @@
     var q = key(F.q);
     var rows = all.filter(function (p) { return (F.tab === '전체' || stateOf(p) === F.tab) && (!q || key(p.name).indexOf(q) >= 0); });
     var noHire = all.filter(function (p) { return stateOf(p) !== '퇴사' && !p.hired; }).length;
-    h += '<section class="sb-sec">' + (parts ? parts + '<p class="sb-tip" style="margin:0 0 8px">파트 숫자 = 재직·입사 진행 인원</p>' : '') + '<div class="sb-seg">' + ['재직', '입사 진행', '퇴사', '전체'].map(function (s) {
+    h += '<section class="sb-sec">' + (parts ? parts + '<p class="sb-tip" style="margin:0 0 8px">' + (C.partTabs ? '탭 숫자 = 재직·입사 진행 인원 · 추가는 탭마다 따로 해요' : '파트 숫자 = 재직·입사 진행 인원') + '</p>' : '') + '<div class="sb-seg">' + ['재직', '입사 진행', '퇴사', '전체'].map(function (s) {
       return '<button data-sb="tab" data-v="' + s + '" aria-pressed="' + (F.tab === s) + '">' + s + '<b>' + (cnt[s] || 0) + '</b></button>';
     }).join('') + '</div>' +
       '<input class="sb-in1" data-sb="q" placeholder="이름 찾기" value="' + esc(F.q) + '" inputmode="search">' +
       (noHire ? '<p class="sb-warn">입사일이 빈 분이 ' + noHire + '명이에요. 본사 입사일 자료가 오면 「엑셀 붙여넣기」로 한 번에 넣을 수 있어요.</p>' : '') +
       '</section>';
-    if (C.extra) { try { h += C.extra(F.list) || ''; } catch (e) {} }
+    if (C.extra) { try { h += C.extra(F.list, F.part) || ''; } catch (e) {} }
     h += '<section class="sb-sec sb-list">' + (rows.length ? rows.map(function (p) {
       var st = stateOf(p), t = tenure(p);
       return '<button class="sb-row' + (st === '퇴사' ? ' out' : '') + '" data-sb="edit" data-v="' + esc(p.id) + '">' +
@@ -112,14 +113,14 @@
         '<span class="sb-j">' + esc([C.jobs && !F.part ? p.job || '직종 미정' : '', p.grade, p.shift].filter(Boolean).join(' · ') || ' ') + '</span>' +
         '<span class="sb-d">' + (p.hired ? md(p.hired) + ' 입사' + (t ? '<br>' + t : '') : '<i>입사일 없음</i>') + (p.left ? '<br>' + md(p.left) + ' 퇴사' : '') + '</span></button>';
     }).join('') : '<p class="sb-tip">' + (all.length ? '조건에 맞는 분이 없어요.' : '아직 명단이 비어 있어요. 「엑셀 붙여넣기」로 한 번에 넣거나 「＋ 한 명 추가」를 눌러 주세요.') + '</p>') + '</section>';
-    h += '<div class="sb-acts"><button class="sb-go" data-sb="add">＋ 한 명 추가</button><button class="sb-go sb-2" data-sb="paste">📋 엑셀 붙여넣기</button></div>' +
+    h += '<div class="sb-acts"><button class="sb-go" data-sb="add">＋ ' + esc(C.partTabs && F.part ? F.part + ' 추가' : '한 명 추가') + '</button><button class="sb-go sb-2" data-sb="paste">📋 엑셀 붙여넣기</button></div>' +
       '<p class="sb-tip" style="text-align:center">' + esc(C.jobs ? '' : C.job + '로 ') + '새로 입사하는 분은 입퇴사 서류 앱에서 자동으로 들어와요 (1시간마다).<br>주민번호·주소·전화·서명은 여기 오지 않아요.</p>';
     return h;
   }
   function field(lbl, name, val, extra) { return '<label class="sb-f"><span>' + lbl + '</span><input data-sbf="' + name + '" value="' + esc(val || '') + '" ' + (extra || '') + '></label>'; }
   function editHtml() {
     var e = F.edit, p = e.doc;
-    return '<section class="sb-sec"><h3>' + (e.isNew ? '＋ 한 명 추가' : esc(p.name) + ' 님') + (p.src === 'hr' ? ' <small>입퇴사 서류 앱에서 온 분</small>' : '') + '</h3>' +
+    return '<section class="sb-sec"><h3>' + (e.isNew ? '＋ ' + esc(C.partTabs && p.job ? p.job + ' 추가' : '한 명 추가') : esc(p.name) + ' 님') + (p.src === 'hr' ? ' <small>입퇴사 서류 앱에서 온 분</small>' : '') + '</h3>' +
       (p.src === 'hr' ? '<p class="sb-warn">입퇴사 앱 정보가 바뀌면(퇴사 접수 등) 그 내용으로 다시 맞춰져요. 계약 내용은 입퇴사 앱에서 고쳐 주세요.</p>' : '') +
       field('이름', 'name', p.name, 'maxlength="20"') +
       (C.jobs ? '<label class="sb-f"><span>직종</span><select data-sbf="job"><option value="">직종 고르기</option>' + C.jobs.concat(p.job && C.jobs.indexOf(p.job) < 0 ? [p.job] : []).map(function (j) { return '<option' + (p.job === j ? ' selected' : '') + '>' + esc(j) + '</option>'; }).join('') + '</select></label>' : '') +
@@ -283,7 +284,7 @@
     if (a === 'close') { close(); return; }
     if (a === 'reload') { load(); return; }
     if (a === 'tab') { F.tab = v; draw(); return; }
-    if (a === 'part') { F.part = v; draw(); return; }
+    if (a === 'part') { if (C.partTabs && !v) return; F.part = v; draw(); return; }
     if (a === 'add') { F.edit = { id: null, isNew: true, doc: newDoc(), err: '' }; draw(); return; }
     if (a === 'prefill') { F.edit = { id: null, isNew: true, doc: newDoc(v), err: '' }; draw(); return; }
     if (a === 'edit') { var p = F.list.filter(function (x) { return x.id === v; })[0]; if (p) { F.edit = { id: p.id, isNew: false, doc: Object.assign({}, p), err: '' }; draw(); } return; }
@@ -333,6 +334,7 @@
     '.sb-warn{margin:10px 0 0;color:#8A5A00;background:#FDF3DC;border-radius:10px;padding:8px 10px;font-size:13.5px}',
     '.sb-parts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.sb-parts button{min-height:40px;padding:0 12px;border:1.5px solid var(--line);border-radius:99px;background:var(--surface,#fff);font:700 14px inherit;font-family:inherit;color:var(--ink);cursor:pointer;display:inline-flex;gap:6px;align-items:center}',
     '.sb-parts button b{font-size:13px;color:var(--muted)}.sb-parts button[aria-pressed="true"]{background:var(--sbm);border-color:var(--sbm);color:#fff}.sb-parts button[aria-pressed="true"] b{color:#fff}',
+    '.sb-ptabs{flex-wrap:nowrap;gap:0;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}.sb-ptabs button{flex:1;justify-content:center;border:0;border-radius:0;min-height:46px;font-size:15px}.sb-ptabs button+button{border-left:1.5px solid var(--line)}',
     '.sb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sb-chips button{min-height:40px;padding:0 12px;border:1.5px dashed var(--line);border-radius:99px;background:var(--surface,#fff);font:700 14px inherit;font-family:inherit;color:var(--ink);cursor:pointer}'
   ].join('\n');
   document.head.appendChild(css);
