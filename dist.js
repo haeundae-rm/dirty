@@ -55,7 +55,7 @@
   // ---------- 열기
   function open() {
     var A = api();
-    if (!A || !A.isAdmin()) { alert('관리자 모드에서만 쓸 수 있어요.'); return; }
+    if (!A || !A.isAdmin()) { UI.say('관리자 모드에서만 쓸 수 있어요.'); return; }
     var day = A.today();
     K = { date: day, file: '', data: null, sheet: '', sum: null, err: '', busy: false, saving: false,
           pick: {}, order: [], rule: null, memo: {}, over: {}, move: {}, res: null, ruleOpen: false, done: null, extra: '', renamed: {}, dropped: {}, delMode: false };
@@ -362,10 +362,10 @@
       draw();
     });
   }
-  function save() {
+  async function save() {
     var r = K.res; if (!r || !r.blocks.length || K.saving) return;
     var A = api(), prev = A.planDoc(K.date);
-    if (prev && !confirm(md(K.date) + ' 배정이 이미 있어요. 새 배정으로 바꿀까요?\n\n· 이미 체크한 객실 실적은 그대로 남아요\n· 넘겨받기·가져오기 같은 담당 변경은 새 배정부터 다시 시작해요')) return;
+    if (prev && !(await UI.ask(md(K.date) + ' 배정이 이미 있어요. 새 배정으로 바꿀까요?\n\n· 이미 체크한 객실 실적은 그대로 남아요\n· 넘겨받기·가져오기 같은 담당 변경은 새 배정부터 다시 시작해요'))) return;
     K.saving = true; draw();
     var memo = {}; etcs().forEach(function (n) { if (K.memo[n]) memo[n] = String(K.memo[n]).slice(0, 30); });
     var ren = Object.assign({}, (A.planDoc(K.date) && A.planDoc(K.date).meta && A.planDoc(K.date).meta.renamed) || {}, K.renamed);
@@ -386,7 +386,7 @@
     api().setCfg({ rule: K.rule }).then(null, function () {});
   }
 
-  document.addEventListener('click', function (e) {
+  document.addEventListener('click', async function (e) {
     if (!K) return;
     var t = e.target.closest && e.target.closest('.dz [data-dz]'); if (!t) return;
     var a = t.getAttribute('data-dz'), v = t.getAttribute('data-v');
@@ -409,7 +409,7 @@
       if (!n) return;
       K.extra = '';
       var near = K.pick[n] ? null : K.order.filter(function (o) { return K.pick[o] && oneOff(o, n); })[0];
-      if (near && confirm(near + ' 님 이름을 ' + n + '(으)로 고칠까요?\n\n· 순서·비고·옮기기는 그대로 두고 이름만 바꿔요\n· [취소]를 누르면 새 사람으로 따로 추가해요')) renameWorker(near, n);
+      if (near && (await UI.ask(near + ' 님 이름을 ' + n + '(으)로 고칠까요?\n\n· 순서·비고·옮기기는 그대로 두고 이름만 바꿔요\n· [취소]를 누르면 새 사람으로 따로 추가해요'))) renameWorker(near, n);
       else if (!K.pick[n]) { K.pick[n] = 'd'; if (K.order.indexOf(n) < 0) K.order.push(n); }
       if (K.dropped[n] || hiddenName(n)) { delete K.dropped[n]; try { var g2 = SupShim.roster.get(); SupShim.roster.save(g2.add, g2.hide.filter(function (x) { return x !== n; })).then(null, function () {}); } catch (e) {} }
       draw(); return;
@@ -422,7 +422,7 @@
     if (a === 'back') { K.done = null; K.reshow = false; K.card = null; K.doneRule = null; draw(); return; }
     if (a === 'delmode') { K.delMode = !K.delMode; draw(); return; }
     if (a === 'drop') {
-      if (!confirm(v + ' 님을 정비보조 이름 목록에서 뺄까요?\n\n· 이름 고르기 화면과 여기 칩에서 안 보여요\n· 이미 남은 근무 기록은 그대로예요\n· 다시 넣으려면 새 이름 칸에 적고 + 추가')) return;
+      if (!(await UI.ask(v + ' 님을 정비보조 이름 목록에서 뺄까요?\n\n· 이름 고르기 화면과 여기 칩에서 안 보여요\n· 이미 남은 근무 기록은 그대로예요\n· 다시 넣으려면 새 이름 칸에 적고 + 추가'))) return;
       K.dropped[v] = 1; draw();
       try {
         var g = SupShim.roster.get();
