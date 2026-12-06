@@ -1,8 +1,8 @@
 /* 디자인 A+ (2026-11-06) — 정비 지원: 흰 바탕 + 따뜻한 갈색 포인트, 근무자 색(--wc)은 그대로
    원칙: 버튼 위치·누르는 방법 그대로. 화면 파일(index.html) 안 스타일 위에 덮어씀 */
 :root{
-  --bg:#F6F4F1; --surface:#FFFFFF; --ink:#1C1712; --muted:#5A5148; --line:#E9E4DD;
-  --done:#1E8E3E; --done-soft:#E8F5EC; --navy:#7A3906; --brand:#9A4708; --tile:#F7F2EC; --warn:#B23A48;
+  --bg:#F4F6F9; --surface:#FFFFFF; --ink:#111827; --muted:#4B5563; --line:#E0E5EC;
+  --done:#1E8E3E; --done-soft:#E8F5EC; --navy:#7A3906; --brand:#9A4708; --tile:#F2F5FA; --warn:#B23A48;
   --shadow:0 2px 10px rgba(28,23,18,.06);
   --f-num:"Inter","Noto Sans KR",system-ui,sans-serif;
 }

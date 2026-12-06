@@ -218,7 +218,7 @@
     if (i >= 0) L[i] = v; else L.push(v);
     L.sort(byName);
   }
-  function editSave() {
+  async function editSave() {
     var d = readForm(), e = F.edit;
     e.doc = d; e.err = '';
     if (!d.name) { e.err = '이름을 적어 주세요.'; draw(); return; }
@@ -228,9 +228,9 @@
     if (hd === null || ld === null) { e.err = '날짜를 다시 확인해 주세요.'; draw(); return; }
     d.hired = hd; d.left = ld;
     if (d.hired && d.left && d.left < d.hired) { e.err = '퇴사일이 입사일보다 빨라요.'; draw(); return; }
-    if (d.left && d.left <= today() && stateOf(d) !== '퇴사' && confirm('퇴사일이 지났어요. 상태를 「퇴사」로 바꿀까요?')) d.status = '퇴사';
+    if (d.left && d.left <= today() && stateOf(d) !== '퇴사' && (await UI.ask('퇴사일이 지났어요. 상태를 「퇴사」로 바꿀까요?'))) d.status = '퇴사';
     var dup = F.list.filter(function (p) { return p.id !== e.id && key(p.name) === key(d.name) && (!C.jobs || p.job === d.job); });
-    if (dup.length && !confirm(d.name + ' 님이 이미 명단에 있어요. 그래도 따로 저장할까요? (동명이인일 때만)')) return;
+    if (dup.length && !(await UI.ask(d.name + ' 님이 이미 명단에 있어요. 그래도 따로 저장할까요? (동명이인일 때만)'))) return;
     d.job = d.job || C.job || '';
     if (!d.src) d.src = '관리자';
     if (d.hrId === undefined) d.hrId = '';
@@ -243,9 +243,9 @@
       upsert(id, d); changed(old && key(old) !== key(d.name) ? { renamedFrom: old } : null); draw();   // 11/14: 이름을 고치면 예전 이름은 이름 고르기 목록에서 뺌
     }, function (x) { if (!F) return; F.saving = false; e.err = '저장하지 못했어요: ' + (x && (x.code || x.message) || x); draw(); });
   }
-  function editDel() {
+  async function editDel() {
     var e = F.edit, p = e.doc;
-    if (!confirm(p.name + ' 님을 명단에서 완전히 지울까요?\n\n그만두신 분은 지우지 말고 상태를 「퇴사」로 두는 게 좋아요.' + (p.src === 'hr' ? '\n(입퇴사 앱에 있는 분은 앱 정보가 바뀌면 다시 들어올 수 있어요)' : ''))) return;
+    if (!(await UI.ask(p.name + ' 님을 명단에서 완전히 지울까요?\n\n그만두신 분은 지우지 말고 상태를 「퇴사」로 두는 게 좋아요.' + (p.src === 'hr' ? '\n(입퇴사 앱에 있는 분은 앱 정보가 바뀌면 다시 들어올 수 있어요)' : '')))) return;
     F.saving = true; draw();
     C.api.del(e.id).then(function () {
       if (!F) return;
