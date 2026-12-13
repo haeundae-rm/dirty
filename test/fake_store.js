@@ -1,6 +1,8 @@
 // 시험용 가짜 store.js — 실제 store.js 와 같은 함수들. 데이터는 Node 쪽 메모리 DB(window.__db), 휴대폰 보관(대기 쓰기)은 localStorage
 export const SERVER_TIME = { __server: 1 };
 export const kind = 'fake';
+// 진짜 store.js 와 같은 판단 (12/13): 허브 창 안(?hub=, 같은 주소 부모 창)이면 허브 로그인을 같이 씀 → 익명 로그인 · 로그아웃 안 함
+export const hubMode = (() => { try { return /[?&]hub=\w/.test(location.search) && window.parent !== window && !!window.parent.location.href; } catch (e) { return false; } })();
 const LS = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 const LSset = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 let user = LS('__fake_user'), userCbs = [], subs = {}, sid = 0, wid = Date.now();
@@ -23,9 +25,9 @@ const parentOf = p => p.split('/').slice(0, -1).join('/');
 const idOf = p => p.split('/').pop();
 function setUser(u) { user = u; LSset('__fake_user', u); Object.values(subs).forEach(s => { s.dead = true; call('unsub', { id: s.id }); }); subs = {}; userCbs.forEach(cb => cb(u)); }
 export function onUser(cb) { userCbs.push(cb); setTimeout(() => cb(user), 0); return () => {}; }
-export async function signInAnon() { if (!online()) throw Object.assign(new Error('offline'), { code: 'auth/network-request-failed' }); setUser({ uid: 'anon-' + Math.random().toString(36).slice(2, 10), anon: true, email: '' }); }
+export async function signInAnon() { if (hubMode) throw Object.assign(new Error('허브 로그인이 필요해요'), { code: 'hub/no-login' }); if (!online()) throw Object.assign(new Error('offline'), { code: 'auth/network-request-failed' }); setUser({ uid: 'anon-' + Math.random().toString(36).slice(2, 10), anon: true, email: '' }); }
 export async function signInEmail(email, pw) { const r = await call('login', { email, pw }); if (r.error) throw Object.assign(new Error(r.error), { code: r.error }); setUser({ uid: r.uid, anon: false, email }); }
-export async function signOut() { setUser(null); }
+export async function signOut() { if (!hubMode) setUser(null); }
 export async function idToken() { if (!user) throw new Error('no user'); return 'fake-token-' + user.uid + '-padpadpadpad'; }
 function view(s) {
   if (s.type === 'doc') {

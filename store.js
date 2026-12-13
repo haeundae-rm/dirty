@@ -8,6 +8,10 @@ import {
   doc, collection, onSnapshot, getDoc, getDocs, setDoc, deleteDoc, query, where, serverTimestamp, Timestamp
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
+// 12/13 소장님 「허브에서 활동판을 열 때만 가끔 안 열림」: 이 앱은 로그인을 'sup' 이름으로 따로 보관해서, 허브에 소장으로 로그인돼 있어도
+//   이 기기의 정비 지원 로그인이 풀려 있으면(관리자 모드 끄기 · 근무자 화면으로 씀 · 새 PC · 비밀번호 바꿈) 허브 안 활동판이 빈 화면 → 20초 뒤 「로그인 풀림」.
+//   → 허브 창 안(?hub=act|sup, 같은 주소의 부모 창)에서 열릴 때만 허브와 같은 로그인([DEFAULT] 앱 = 정비 레포트 · 허브)을 그대로 씀. 정비보조 휴대폰은 예전 그대로 'sup'
+export const hubMode = (() => { try { return /[?&]hub=\w/.test(location.search) && window.parent !== window && !!window.parent.location.href; } catch (e) { return false; } })();
 const app = initializeApp({
   apiKey: 'AIzaSyCyESLB9lGONuwXQUWBz6hPw09u9Zq9yFQ',
   authDomain: 'haeundae-rm.firebaseapp.com',
@@ -15,11 +19,13 @@ const app = initializeApp({
   storageBucket: 'haeundae-rm.firebasestorage.app',
   messagingSenderId: '468580994597',
   appId: '1:468580994597:web:b2c841463ec39b577679cc'
-}, 'sup');
+}, hubMode ? '[DEFAULT]' : 'sup');
 const auth = getAuth(app);
 // 오프라인 보관: 누른 기록은 휴대폰에 먼저 남고, 연결되면 자동으로 보냄. 앱을 껐다 켜도 남아 있음
 let db;
-try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+// 허브 안에서는 오프라인 보관을 안 씀 — 허브가 같은 저장소([DEFAULT])를 쓰고 있어서 창 둘이 나눠 쓰면 꼬임 (rm store 12/12 「INTERNAL ASSERTION FAILED」 참고). PC 라 바로 서버와 주고받음
+if (hubMode) db = initializeFirestore(app, {});
+else try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
 catch (e) { console.warn('오프라인 보관을 켜지 못했어요 (사생활 보호 모드 등)', e); db = initializeFirestore(app, {}); }
 
 export const SERVER_TIME = { __server: 1 };
@@ -46,9 +52,10 @@ const snapData = s => dec(s.data({ serverTimestamps: 'estimate' }));
 export function onUser(cb) {
   return onAuthStateChanged(auth, u => cb(u ? { uid: u.uid, anon: u.isAnonymous, email: u.email || '' } : null));
 }
-export function signInAnon() { return signInAnonymously(auth); }
+// 허브 안에서는 익명 로그인 금지 — 하면 허브의 소장 로그인을 덮어씀 (12/5 근무자 4자리 사고와 같은 일). 로그아웃도 허브 것이라 여기선 안 함
+export function signInAnon() { return hubMode ? Promise.reject(Object.assign(new Error('허브 로그인이 필요해요'), { code: 'hub/no-login' })) : signInAnonymously(auth); }
 export function signInEmail(email, pw) { return signInWithEmailAndPassword(auth, email, pw); }
-export function signOut() { return fbSignOut(auth); }
+export function signOut() { return hubMode ? Promise.resolve() : fbSignOut(auth); }
 export async function idToken() { const u = auth.currentUser; if (!u) throw new Error('로그인 안 됨'); return u.getIdToken(); }
 
 export function listenDoc(path, cb, onErr) {
