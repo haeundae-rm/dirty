@@ -8,7 +8,7 @@
 // 관리자 확인은 Firebase 로그인(소장·부소장 계정) + 보안 규칙. 화면의 adminTok 은 '관리자 모드' 표시용 값일 뿐
 (function () {
   'use strict';
-  var APP_VER = '2026.12.11-1';
+  var APP_VER = '2026.12.13-1';
   var TZ = 'Asia/Seoul';
   var API_URL = 'https://script.google.com/macros/s/AKfycbyPvhvScAcDfGqyxdK9pvr8vtewfjAkHsbRBiN04GCNbzE4HL_zZHODWPPb4xUHQb0LCw/exec';
   var ADMINS = { '소장': 'unieshaeundae+admin@gmail.com', '부소장': 'unieshaeundae+sub@gmail.com', '하우스키퍼': 'unieshaeundae+hk@gmail.com' };   // 하우스키퍼 = 야간 공용 계정 (2026-11-19, 관리자 화면 같음, 비밀번호 따로)
@@ -388,6 +388,8 @@
   function onUser(u) {
     if (!u) {
       S.user = null; S.admin = false;
+      // 허브 안(store.hubMode): 허브 로그인을 같이 쓰니 익명 로그인 안 함 — 허브에 바로 「로그인 필요」 알림 (12/13)
+      if (S.store.hubMode) { syncAdmin(); showWait('허브에서 소장 · 부소장 · 하우스키퍼로 다시 로그인해 주세요.'); try { parent.postMessage({ hub: 'noadmin' }, location.origin); } catch (e) {} return; }
       S.store.signInAnon().catch(function (e) {
         S.err = '로그인 실패: ' + (e && (e.code || e.message));
         showWait('인터넷에 연결되면 자동으로 열려요. (' + (e && e.code || '연결 안 됨') + ')');
