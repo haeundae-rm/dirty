@@ -85,7 +85,7 @@
    * → { actions:[{id, row, kind, maid, worker, n}], alerts:[{maid, st, unit, n, w, msg}], retry: ms(0 = 없음) }
    */
   function decide(st, ctx) {
-    var out = { actions: [], alerts: [], retry: 0 };
+    var out = { actions: [], alerts: [], clear: [], retry: 0 };
     var plan = ctx.plan || {}, meta = plan.meta || {}, now = ctx.now || Date.now(), touched = ctx.touched || {};
     if (!Array.isArray(plan.plan) || !plan.plan.length || st.noPlan) return out;
     var rule = meta.rule || DEF_RULE, over = meta.over || {}, move = meta.move || {}, units = meta.units || {};
@@ -115,7 +115,8 @@
         var row = [null, ctx.date, kind, m.name, worker, '', kind === '되돌림' ? '' : n, '', '자동'];
         out.actions.push({ id: 'auto-' + hash(ctx.date + '|' + m.name) + '-' + autoN + '-' + (kind === '가져옴' ? 'take' : kind === '수정' ? 'qty' : 'back'), row: row, kind: kind, maid: m.name, worker: worker, n: n });
       }
-      function alert(s, w, msg) { out.alerts.push({ maid: m.name, st: s, unit: unit, n: target, w: w || '', msg: msg }); }
+      var said = false;
+      function alert(s, w, msg) { said = true; out.alerts.push({ maid: m.name, st: s, unit: unit, n: target, w: w || '', msg: msg }); }
       if (m.worker) {
         if (target > 0) {
           if (!manualQty && target !== m.dirty) { act('수정', m.worker, target); alert('auto', m.worker, unit + '유닛 → 더티 ' + m.dirty + '실을 ' + target + '실로 바꿈'); }
@@ -127,6 +128,7 @@
         if (c) { act('가져옴', c.w.name, target); alert('auto', c.w.name, unit + '유닛 → ' + c.w.name + ' 님에게 자동 배정 (더티 ' + target + '실)'); }
         else alert('need', '', unit + '유닛인데 더티 근무 중인 정비보조가 없어요 (기준 더티 ' + target + '실)');
       } else if (!m.worker && autoN) alert('auto', '', unit + '유닛 · 자동 배정 풀림');
+      if (!said) out.clear.push({ maid: m.name, unit: unit, n: target, w: m.worker || '' });
     });
     return out;
   }
