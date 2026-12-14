@@ -8,7 +8,7 @@
 // 관리자 확인은 Firebase 로그인(소장·부소장 계정) + 보안 규칙. 화면의 adminTok 은 '관리자 모드' 표시용 값일 뿐
 (function () {
   'use strict';
-  var APP_VER = '2026.12.13-1';
+  var APP_VER = '2026.12.14-1';
   var TZ = 'Asia/Seoul';
   var API_URL = 'https://script.google.com/macros/s/AKfycbyPvhvScAcDfGqyxdK9pvr8vtewfjAkHsbRBiN04GCNbzE4HL_zZHODWPPb4xUHQb0LCw/exec';
   var ADMINS = { '소장': 'unieshaeundae+admin@gmail.com', '부소장': 'unieshaeundae+sub@gmail.com', '하우스키퍼': 'unieshaeundae+hk@gmail.com' };   // 하우스키퍼 = 야간 공용 계정 (2026-11-19, 관리자 화면 같음, 비밀번호 따로)
@@ -299,6 +299,15 @@
         var key = id + JSON.stringify(x); if (S.autoTried[key]) return; S.autoTried[key] = 1;
         S.auto[id] = { maid: x.maid, st: x.st, unit: x.unit, n: x.n, w: x.w, msg: x.msg };
         S.store.set('sup/' + S.day + '/auto/' + id, { maid: x.maid, st: x.st, unit: x.unit, n: x.n, w: x.w, msg: String(x.msg).slice(0, 120), at: S.store.SERVER_TIME, uid: S.user.uid }).then(null, function () {});
+      });
+      // 12/14: 방이 다시 줄어 지원이 필요 없어진 메이드 — 앞서 쓴 '지원 필요'·'줄었는데 지원 중' 알림이 허브에 계속 남지 않게 덮어씀
+      if (S.autoGot) (res.clear || []).forEach(function (x) {
+        var id = 'a-' + window.SupAuto.hash(x.maid), cur = S.auto[id];
+        if (!cur || (cur.st !== 'need' && cur.st !== 'under')) return;
+        var msg = x.unit + '유닛으로 줄어 더티 지원 필요 없음';
+        var key = id + '|clear|' + x.unit; if (S.autoTried[key]) return; S.autoTried[key] = 1;
+        S.auto[id] = { maid: x.maid, st: 'auto', unit: x.unit, n: x.n, w: x.w, msg: msg };
+        S.store.set('sup/' + S.day + '/auto/' + id, { maid: x.maid, st: 'auto', unit: x.unit, n: x.n, w: x.w, msg: msg, at: S.store.SERVER_TIME, uid: S.user.uid }).then(null, function () {});
       });
       if (wrote) rebuild();
       if (wrote || alertsChanged) { try { refresh(); } catch (e) {} }

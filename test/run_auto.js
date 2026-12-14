@@ -128,6 +128,16 @@ console.log('③ 동점 · 근무자 없음 · 기타 업무 · 퇴근');
   ok(y.res.actions[0] && y.res.actions[0].worker === '박보조', '나중에 박보조 출근 → 그때 자동 배정');
 }
 {
+  // 12/14: 10유닛 → 지원 필요 알림 → 다시 9유닛(기본)으로 → 알림을 '필요 없음'으로 덮어쓰게 clear 에 담김
+  const W = world(PLAN());
+  W.rmAdd('추가', '메이드D', '1610', null, 120e3);
+  const x = W.tick();
+  ok(x.res.alerts.some(a => a.st === 'need' && a.maid === '메이드D') && !x.res.clear.length, '10유닛 → 지원 필요 알림');
+  W.rmAdd('제외', '메이드D', '1610');
+  const y = W.tick();
+  ok(!y.res.alerts.some(a => a.maid === '메이드D') && y.res.clear.some(c => c.maid === '메이드D' && c.unit === 9 && c.n === 0), '다시 9유닛 → 알림 없음 + clear 에 메이드D (허브 빨간 알림 지움)');
+}
+{
   const W = world(PLAN());
   W.att('김정비', '출근', '기타 업무'); W.att('박보조', '출근', '더티'); W.att('박보조', '퇴근', '', 100e3);
   W.rmAdd('추가', '메이드D', '1610');
