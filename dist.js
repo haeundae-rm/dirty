@@ -39,7 +39,7 @@
       var row = d && d.plan.filter(function (x) { return x && x.w === window.me && !x.m && x.f; })[0];
       if (!row) return;
       var n = document.querySelector('#main .notice');
-      if (!n || !/오늘은 기타 업무예요/.test(n.textContent) || n.querySelector('.dz-etc')) return;
+      if (!n || n.classList.contains('etcnow') || !/오늘은 기타 업무예요/.test(n.textContent) || n.querySelector('.dz-etc')) return;   // 12/16: 본 화면이 직접 보여줌
       var b = document.createElement('div'); b.className = 'dz-etc'; b.textContent = '📝 ' + row.f;
       n.querySelector('strong').insertAdjacentElement('afterend', b);
     } catch (e) {}
