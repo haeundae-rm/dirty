@@ -60,6 +60,22 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
 .pushok{font-size:12px;color:var(--muted);margin:6px 2px 8px}
 .notice{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--muted);font-size:14px}
 .notice strong{color:var(--ink)}
+.notice.etcnow .job{margin:10px 0;padding:12px 14px;border-radius:12px;background:#EAF2FF;color:var(--ink);font-size:16px;line-height:1.45}
+.notice.etcnow .job b{font-size:18px;font-weight:900;color:#0F2A5C}
+.notice.etcnow .job small{display:block;margin-top:2px;font-size:12.5px;color:var(--muted)}
+.notice.etcnow .job.none{background:#FFF4E5;color:#9A5B00;font-size:14px;font-weight:700}
+.notice.etcnow .job .order{display:block;margin-top:6px;font-size:13px;color:#5F6B7A;font-weight:600}
+.notice.etcnow .tl{margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.notice.etcnow .tl b{color:var(--ink);font-weight:700}
+.etccard .erow{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.etccard .erow:first-child{border-top:0;padding-top:0}
+.etccard .erow b{flex:0 0 auto;min-width:56px}
+.etccard .erow span{flex:1;min-width:0;font-weight:700;color:#0F2A5C}
+.etccard .erow span em{font-style:normal;color:var(--warn)}
+.etccard .erow small{flex:0 0 auto;color:var(--muted);font-size:12px}
+.jobs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
+.jobs button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:7px 11px;font:700 13px var(--f-body);cursor:pointer}
+.jobs button.on{border-color:#1F5FD0;background:#EAF2FF;color:#0F2A5C}
 
 /* 근무자 요약 */
 .sum{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--wc);border-radius:14px;padding:14px 16px}
@@ -249,7 +265,7 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
  .amode{flex-wrap:wrap}.amode>span{flex:1 1 100%;order:3}.amode button{white-space:nowrap;flex:0 0 auto}
 }
 </style>
-<link rel="stylesheet" href="aplus.css?v=2026.12.14-1">
+<link rel="stylesheet" href="aplus.css?v=2026.12.16-1">
 </head>
 <body>
 <header class="top">
@@ -261,11 +277,11 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
 <main id="main"><div class="notice"><strong>오늘 배정을 불러오고 있어요.</strong></div></main>
 <div id="sheet"></div>
 <script src="dlg.js?v=1"></script>
-<script src="server.js?v=2026.12.14-1"></script>
-<script src="act.js?v=2026.12.14-1"></script>
-<script src="autosup.js?v=2026.12.14-1"></script>
-<script src="autoreload.js?v=2026.12.14-1"></script>
-<script src="shim.js?v=2026.12.14-1"></script>
+<script src="server.js?v=2026.12.16-1"></script>
+<script src="act.js?v=2026.12.16-1"></script>
+<script src="autosup.js?v=2026.12.16-1"></script>
+<script src="autoreload.js?v=2026.12.16-1"></script>
+<script src="shim.js?v=2026.12.16-1"></script>
 <script>
 var plan = null, checks = {}, tab = null, dlg = null, busyChg = false, pver = 0;  // pver: 담당 변경 횟수. 변경 전에 출발한 응답의 담당 정보는 버림
 var openCards = {}, openSecs = {};
@@ -286,6 +302,17 @@ function dActive(){ return active().filter(function(w){ return !isEtc(w); }); }
 function workerOf(n){ return plan.workers.filter(function(w){ return w.name === n; })[0] || null; }
 function attOf(n){ return plan && plan.att && plan.att[n] || null; }
 function known(n){ return !!plan && ((plan.known || []).indexOf(n) >= 0 || !!workerOf(n)); }
+// 🧰 기타 업무 — 무슨 일을 하는지 (2026-12-16): 자주 하는 일 버튼 + 관리자 배분 비고 + 바꾼 시각
+var ETC_JOBS = ['학생단체 기물회수', '학생단체 세팅', '와인·어메니티 세팅', '객실 인스펙션', '비품 보충', '청결 활동', '폐기물 정리', '린넨실 정리', '봉투 접기'];
+function planNote(n){ try { var d = SupShim.dist.planDoc(SupShim.dist.today()); var r = d && d.plan.filter(function(x){ return x && x.w === n && !x.m && x.f; })[0]; return r ? String(r.f).trim() : ''; } catch (e) { return ''; } }
+function etcJob(n){
+  var a = attOf(n) || {}, tl = a.timeline || [], last = tl.length ? tl[tl.length - 1] : null;
+  return { memo: String(a.memo || '').trim(), at: last ? last.at : (a.in || ''), note: planNote(n), tl: tl, a: a };
+}
+function tlHtml(tl){
+  if (!tl || tl.length < 2) return '';
+  return '<p class="tl">오늘 흐름 · '+tl.map(function(x){ return '<b>'+esc(x.at)+'</b> '+esc(x.task === '더티' ? '더티' : (x.memo || x.task)); }).join(' → ')+'</p>';
+}
 function taskLab(t){ return t === '더티' ? '🛏 더티' : t ? '🧰 ' + t : '-'; }
 function nowHM(){ var d = new Date(); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
 function confetti(){
@@ -555,7 +582,12 @@ function renderWorker(w){
   var etcNow = !w.maids.length && (a.task === '기타 업무' || (!a.task && w.etc));
   var html = adminTok ? '' : attCard(w.name, w) + (window.SupPush ? SupPush.view(w.name) : '');   // 🔔 더티 요청 푸시 알림 (2026-11-22)
   if (etcNow) {
-    html += '<div class="notice"><strong>오늘은 기타 업무예요.</strong><br>더티를 도와야 할 때는 아래에서 메이드를 가져오세요.</div>';
+    var ej = etcJob(w.name), job = ej.memo || ej.note;
+    html += '<div class="notice etcnow"><strong>오늘은 기타 업무예요.</strong>'+
+      (job ? '<div class="job">🧰 지금 하는 일 <b>'+esc(job)+'</b>'+(ej.memo && ej.a.in ? '<small>'+esc(ej.at)+'부터'+(ej.a.out ? ' · 퇴근 '+esc(ej.a.out) : '')+'</small>' : '<small>관리자 배분 메모</small>')+
+        (ej.memo && ej.note && ej.note !== ej.memo ? '<span class="order">📝 관리자 메모: '+esc(ej.note)+'</span>' : '')+'</div>'
+           : '<div class="job none">무슨 일을 하는지 아직 안 적혀 있어요.'+(adminTok ? '' : ej.a.in ? '<br>위 "일 바꾸기"를 눌러 적어 주세요.' : '<br>출근할 때 하는 일을 적어 주세요.')+'</div>')+
+      tlHtml(ej.tl)+'더티를 도와야 할 때는 아래에서 메이드를 가져오세요.</div>';
   } else html += '<section class="sum'+(allDone ? ' alldone' : '')+'" style="--wc:'+esc(w.color)+'"><div class="who"><b>'+esc(w.name)+'</b> 님 · 담당 메이드 '+w.maids.length+'명</div>'+
     '<div class="left">'+(allDone ? '<span class="n">완료 ✓</span>' : '<span class="u">남은 더티</span><span class="n">'+s.rem+'</span><span class="u">실</span>')+
     '<span class="of">완료 '+s.done+' / 목표 '+s.target+'</span></div><div class="meter"><i style="width:'+(s.target ? Math.min(100, s.done / s.target * 100) : 0)+'%"></i></div>'+
@@ -621,7 +653,10 @@ function renderAdmin(){
   var feed = Object.keys(checks).map(function(k){ return checks[k]; }).sort(function(a, b){ return String(b.at).localeCompare(String(a.at)); }).slice(0, 12);
   $('#main').innerHTML = '<div class="amode"><b>관리자 모드</b><span>근무자 탭에서 객실을 누르면 대신 체크할 수 있어요.</span><button class="ghost" data-admin-off="1">관리자 모드 끄기</button></div><div class="greet"><h2>진행 현황</h2><p>실시간으로 바뀌어요. 기록은 1~2분 안에 구글 시트 \'체크\'·\'변경\'·\'근태\' 탭에도 남아요.<span class="relay"></span></p></div>'+kpi+
     reqAdminHtml()+autoHtml()+attAdminHtml()+'<button class="addw" data-addw="1"'+(busyChg ? ' disabled' : '')+'>+ 정비보조 · 하우스맨 추가</button><div class="grid">'+cards+'</div>'+
-    (etcW.length ? '<p class="ended">🧰 기타 업무 중: '+etcW.map(function(w){ var a = attOf(w.name) || {}; return esc(w.name)+(a.memo ? '('+esc(a.memo)+')' : ''); }).join(', ')+'</p>' : '')+
+    (etcW.length ? '<p class="sec">🧰 기타 업무 '+etcW.length+'명 · 지금 하는 일</p><div class="card etccard">'+etcW.map(function(w){
+      var ej = etcJob(w.name), job = ej.memo || ej.note, a = ej.a;
+      return '<div class="erow"><b>'+esc(w.name)+'</b><span>'+(job ? esc(job) : '<em>무슨 일인지 안 적음</em>')+'</span><small>'+(!a.in ? '미출근' : a.out ? '퇴근 '+esc(a.out) : ej.memo ? esc(ej.at)+'부터' : '')+'</small></div>';
+    }).join('')+'</div>' : '')+
     (ended.length ? '<p class="ended">근무 종료: '+ended.map(function(w){ return esc(w.name)+' (체크 '+doneBy(w.name)+'실)'; }).join(', ')+'</p>' : '')+
     '<p class="sec">오늘 담당 변경 '+chg.length+'건</p><div class="card">'+(chg.length ? '<ul class="feed">'+chg.map(function(c){ return '<li><time>'+hm(c.at)+'</time><span>'+chgText(c)+'</span></li>'; }).join('')+'</ul>' : '<span style="color:var(--muted);font-size:13px">변경된 담당이 없어요.</span>')+'</div>'+
     '<p class="sec">최근 체크</p><div class="card">'+
@@ -740,8 +775,8 @@ function openDlg(kind, opt){
   if (kind === 'edit') { var m = findMaid(dlg.maid); if (!m) { dlg = null; return; } dlg.n = String(m.dirty); dlg.rooms = ''; dlg.del = []; }
   if (kind === 'take') dlg.n = '';
   if (kind === 'addw') dlg.name = '';
-  if (kind === 'attin') { dlg.task = defTask(dlg.name); dlg.memo = ''; }
-  if (kind === 'atttask') { var a0 = attOf(dlg.name) || {}; dlg.task = a0.task || ''; dlg.memo = a0.memo || ''; }
+  if (kind === 'attin') { dlg.task = defTask(dlg.name); dlg.memo = dlg.task === '기타 업무' ? planNote(dlg.name) : ''; }
+  if (kind === 'atttask') { var a0 = attOf(dlg.name) || {}; dlg.task = a0.task || ''; dlg.memo = a0.memo || (a0.task === '기타 업무' ? planNote(dlg.name) : ''); }
   if (kind === 'attedit') { var a1 = attOf(dlg.name) || {}; dlg.inT = a1.in || ''; dlg.outT = a1.out || ''; }
   if (kind === 'month') { var d0 = new Date(); dlg.ym = d0.getFullYear() + '-' + ('0' + (d0.getMonth() + 1)).slice(-2); }
   if (kind === 'endw') { dlg.mode = 'auto'; var o = dActive().filter(function(w){ return w.name !== dlg.worker; }); dlg.target = o[0] ? o[0].name : ''; }
@@ -825,7 +860,11 @@ function drawDlg(){
   else if (k === 'attin' || k === 'atttask') {
     body = '<h3>'+(k === 'attin' ? esc(dlg.name)+' 님 출근 체크' : '지금 하는 일 바꾸기')+'</h3><p>'+(k === 'attin' ? '오늘 하는 일을 골라 주세요. 출근 시각은 지금('+nowHM()+')으로 기록돼요.' : '바꾼 시각이 같이 기록돼요.')+'</p>'+
       '<div class="tasks"><button class="taskb'+(dlg.task === '더티' ? ' on' : '')+'" data-task="더티">🛏 더티<small>이불 벗기기</small></button><button class="taskb'+(dlg.task === '기타 업무' ? ' on' : '')+'" data-task="기타 업무">🧰 기타 업무<small>청결 활동 · 비품 등</small></button></div>'+
-      '<label for="amemo">무슨 일인지 한 줄 (선택)</label><input id="amemo" type="text" maxlength="60" autocomplete="off" placeholder="예: 에어컨 청소, 샴푸 리필" value="'+esc(dlg.memo || '')+'">'+
+      (dlg.task === '기타 업무'
+        ? '<label for="amemo">무슨 일을 하나요? <b style="color:var(--warn)">(꼭 골라 주세요)</b></label><div class="jobs">'+
+            (function(){ var pn = planNote(dlg.name), L = ETC_JOBS.slice(); if (pn && L.indexOf(pn) < 0) L.unshift(pn); return L; })().map(function(j){ return '<button type="button" data-job="'+esc(j)+'" class="'+(String(dlg.memo || '').trim() === j ? 'on' : '')+'">'+esc(j)+'</button>'; }).join('')+'</div>'+
+            '<input id="amemo" type="text" maxlength="60" autocomplete="off" placeholder="목록에 없으면 직접 적기 (예: 에어컨 청소)" value="'+esc(dlg.memo || '')+'">'
+        : '<label for="amemo">무슨 일인지 한 줄 (선택)</label><input id="amemo" type="text" maxlength="60" autocomplete="off" placeholder="예: 32층 더티" value="'+esc(dlg.memo || '')+'">')+
       errHtml()+btns('취소', k === 'attin' ? '출근' : '바꾸기', !!dlg.task);
   } else if (k === 'attout') {
     body = '<h3>퇴근할까요?</h3><p>퇴근 시각이 지금('+nowHM()+')으로 기록돼요.</p>'+errHtml()+btns('아직이요', '퇴근', true, 'danger');
@@ -908,6 +947,7 @@ function submitDlg(){
     });
   } else if (k === 'attin' || k === 'atttask') {
     if (!dlg.task) { dlg.err = '하는 일을 골라 주세요.'; drawDlg(); return; }
+    if (dlg.task === '기타 업무' && !String(dlg.memo || '').trim()) { dlg.err = '무슨 일을 하는지 골라 주거나 적어 주세요.'; drawDlg(); return; }
     var an = dlg.name, at0 = dlg.task, am = String(dlg.memo || '').trim();
     call('attend', [plan.date, an, k === 'attin' ? '출근' : '업무', at0, am], 'att', function(){ buzz(40); note(k === 'attin' ? an + ' 님 출근 체크했어요 (' + ((attOf(an) || {}).in || nowHM()) + ')' : '하는 일을 ' + taskLab(at0) + '(으)로 바꿨어요.'); });
   } else if (k === 'attout') {
@@ -959,7 +999,8 @@ document.addEventListener('click', function(e){
     var sn = t.closest('[data-n]'); if (sn) { keep(); dlg.n = String(Math.max(0, Math.min(99, (parseInt(dlg.n, 10) || 0) + Number(sn.getAttribute('data-n'))))); drawDlg(); return; }
     var dl = t.closest('[data-del]'); if (dl) { keep(); dlg.del.push(dl.getAttribute('data-del')); drawDlg(); return; }
     if (t.closest('[data-undel]')) { keep(); dlg.del = []; drawDlg(); return; }
-    var tk2 = t.closest('[data-task]'); if (tk2) { keep(); dlg.task = tk2.getAttribute('data-task'); dlg.err = ''; drawDlg(); return; }
+    var tk2 = t.closest('[data-task]'); if (tk2) { keep(); var nt = tk2.getAttribute('data-task'); if (nt !== dlg.task) dlg.memo = nt === '기타 업무' ? planNote(dlg.name) : ''; dlg.task = nt; dlg.err = ''; drawDlg(); return; }
+    var jb = t.closest('[data-job]'); if (jb) { keep(); dlg.memo = jb.getAttribute('data-job'); dlg.err = ''; drawDlg(); return; }
     var mym = t.closest('[data-mym]'); if (mym && dlg.kind === 'mywork') { var p0 = (dlg.ym || '').split('-'), dd = new Date(Number(p0[0]), Number(p0[1]) - 1 + Number(mym.getAttribute('data-mym')), 1); dlg.ym = dd.getFullYear() + '-' + ('0' + (dd.getMonth() + 1)).slice(-2); loadMonth(); return; }
     if (t.closest('[data-attclear]') && dlg.kind === 'attedit') { var cn = dlg.name; call('attEdit', [plan.date, cn, '', '', true, adminTok], 'att', function(){ note(cn + ' 님 오늘 출근 기록을 취소했어요.'); }); return; }
     var wh = t.closest('[data-who]'); if (wh && dlg.kind === 'pin') { keep(); dlg.who = wh.getAttribute('data-who'); dlg.err = ''; drawDlg(); var pf = $('#pin'); if (pf) pf.focus(); return; }
@@ -1703,9 +1744,9 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
 </script>
 
 <script>SupShim.post();</script>
-<script src="distcalc.js?v=2026.12.14-1"></script>
-<script src="dist.js?v=2026.12.14-1"></script>
-<script src="staff.js?v=2026.12.14-1"></script>
+<script src="distcalc.js?v=2026.12.16-1"></script>
+<script src="dist.js?v=2026.12.16-1"></script>
+<script src="staff.js?v=2026.12.16-1"></script>
 <script>
 /* 정비보조 명단 (2026-11-12): 직원 명단(staff, 직종 '정비보조')을 관리자가 관리 → 저장할 때 근무자 이름 고르기 목록(sup_meta/roster)도 맞춤
    재직·입사 진행 = 이름 목록에 넣음, 퇴사 = 이름 목록에서 뺌. 최근 근무했는데 명단에 없는 이름은 눌러서 추가 */
@@ -1813,6 +1854,6 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
   } catch (e) {}
 })();
 </script>
-<script type="module" src="boot.js?v=2026.12.14-1"></script>
+<script type="module" src="boot.js?v=2026.12.16-1"></script>
 </body>
 </html>

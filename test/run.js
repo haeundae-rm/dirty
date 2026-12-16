@@ -309,6 +309,9 @@ const openSec = async (p, sec, sel) => until(async () => { await p.evaluate(s =>
   await pN.click('[data-att="in"]');
   await pN.click('.taskb[data-task="기타 업무"]');
   await pN.click('.panel [data-do]');
+  ok(await until(async () => /무슨 일을 하는지/.test(await txt(pN, '.panel'))), '기타 업무는 무슨 일인지 안 고르면 출근 안 됨');
+  await pN.click('.jobs [data-job="비품 보충"]');
+  await pN.click('.panel [data-do]');
   ok(await until(() => [...db2.docs.keys()].some(p => p.startsWith('sup/' + DAY + '/rows/'))), '배분 전 출근 줄 저장');
   await pN.click('[data-ac="open"]');
   ok(await until(async () => /진행 중인 활동이 없어요/.test(await txt(pN, '.ac'))), '활동이 하나도 없으면 안내');
@@ -318,6 +321,33 @@ const openSec = async (p, sec, sel) => until(async () => { await p.evaluate(s =>
   ok(await until(async () => /마지막 배분: \d\d\/\d\d/.test(await txt(pN2, '#main'))), "관리자: '마지막 배분' 날짜 안내 (부소장 로그인)");
   ok(await until(async () => /더티 배분 만들기/.test(await txt(pN2, '#main'))), '배분 전 관리자 화면에 더티 배분 만들기 버튼·안내');
   ok(await until(async () => /박보조/.test(await txt(pN2, '#main')) && /🧰 기타 업무/.test(await txt(pN2, '#main'))), '관리자 출퇴근 표에 박보조 기타 업무');
+  ok(await until(async () => /비품 보충/.test(await txt(pN2, '#main'))), '관리자 화면에 기타 업무 내용(비품 보충) 표시');
+  ok(await until(async () => /비품 보충/.test(await txt(pN, '#main'))), '정비보조 화면(배분 전)에도 비품 보충 보임');
+
+  console.log('⑭-2 기타 업무: 무슨 일인지 크게 · 관리자 메모 미리 채움 · 일 바꾸기 흐름');
+  const db3 = make();
+  await db3.serverWrite('sup/' + DAY, { date: DAY, plan: PLAN.map(x => x.w === '이기타' ? Object.assign({}, x, { f: '단체 침구' }) : x), sig: 'y' });
+  await db3.serverWrite('sup_meta/names', { names: ['김정비', '박보조', '이기타'], lastDate: DAY, day: DAY });
+  const pE = await phone(browser, db3, 'E');
+  await until(async () => (await pE.locator('[data-pick="이기타"]').count()) > 0, 6000);
+  await pE.click('[data-pick="이기타"]');
+  ok(await until(async () => /지금 하는 일\s*단체 침구/.test(await txt(pE, '#main'))), '출근 전: 관리자 배분 메모(단체 침구)가 지금 하는 일로 보임');
+  await pE.click('[data-att="in"]');
+  ok(await until(async () => (await pE.inputValue('#amemo').catch(() => '')) === '단체 침구'), '출근 창에 관리자 메모 미리 채움');
+  await pE.click('.panel [data-do]');
+  ok(await until(async () => /지금 하는 일\s*단체 침구\s*\d\d:\d\d부터/.test(await txt(pE, '#main'))), '출근 후: 단체 침구 · HH:MM부터');
+  await pE.click('[data-att="task"]');
+  await pE.click('.jobs [data-job="학생단체 기물회수"]');
+  await pE.click('.panel [data-do]');
+  ok(await until(async () => /지금 하는 일\s*학생단체 기물회수/.test(await txt(pE, '#main')) && /📝 관리자 메모: 단체 침구/.test(await txt(pE, '#main'))), '일 바꾸기 → 학생단체 기물회수 + 관리자 메모 따로 표시');
+  ok(await until(async () => /오늘 흐름 · \d\d:\d\d 단체 침구 → \d\d:\d\d 학생단체 기물회수/.test(await txt(pE, '#main'))), '오늘 흐름 표시');
+  const pE2 = await phone(browser, db3, 'E관리자');
+  await pE2.click('[data-admin-in]'); await pE2.click('[data-who="소장"]'); await pE2.fill('#pin', db3.PW); await pE2.click('.panel [data-do]');
+  ok(await until(async () => /기타 업무 1명 · 지금 하는 일/.test(await txt(pE2, '#main')) && /이기타\s*학생단체 기물회수/.test(await txt(pE2, '.etccard'))), '관리자 탭: 기타 업무 카드에 이기타 · 학생단체 기물회수');
+  await pE2.click('.tab[data-t="이기타"]');
+  ok(await until(async () => /지금 하는 일\s*학생단체 기물회수/.test(await txt(pE2, '#main'))), '관리자가 이기타 탭을 봐도 하는 일 보임');
+  [pE, pE2].forEach(p => { if (p.errors.length) console.log('    오류', p.label, p.errors); });
+  ok(!pE.errors.length && !pE2.errors.length, '⑭-2 화면 오류 0');
 
   console.log('⑮ 관리자 모드 끄기 → 근무자 화면');
   await pM.click('[data-admin-off]');
