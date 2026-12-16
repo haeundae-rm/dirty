@@ -82,15 +82,15 @@ const txt = (page, sel) => page.locator(sel).first().innerText().catch(() => '')
   ok(await pM.locator('[data-ac="kind"]').count() === 2 && await pM.locator('[data-ac="pick"]').count() === 1, '대상 고르기 버튼 2개 (객실 / 복도 구역), 처음엔 객실');
   await pM.click('[data-ac="kind"][data-v="복도"]');
   ok(await pM.locator('#ac-name').inputValue() === '복도 에어컨 정비', '종류를 바꿔도 적은 이름 유지');
-  ok(await pM.locator('[data-ac="pick"]').count() === 0 && /84곳/.test(await txt(pM, '#ac-exsum')), "복도: 도면 고르기 없음 · '대상 84곳'");
+  ok(await pM.locator('[data-ac="pick"]').count() === 0 && /80곳/.test(await txt(pM, '#ac-exsum')), "복도: 도면 고르기 없음 · '대상 80곳'");
   await pM.fill('#ac-excl', '30-31층');
-  ok(await until(async () => /대상 78곳 · 제외 6곳/.test(await txt(pM, '#ac-exsum'))), "'30-31층' 빼면 대상 78곳");
+  ok(await until(async () => /대상 76곳 · 제외 4곳/.test(await txt(pM, '#ac-exsum'))), "'30-31층' 빼면 대상 76곳 (12호 없는 층이라 2곳씩)");
   await pM.fill('#ac-excl', '');
   await pM.fill('#ac-done', '정비 완료');
   await pM.click('[data-ac="save"]');
   const CID = 'A' + DAY.slice(2).replace(/-/g, '') + '-1';
   ok(await until(() => { const d = db.docs.get('acts/' + CID); return d && d.kind === '복도' && d.name === '복도 에어컨 정비'; }), '문서 kind = 복도');
-  ok(await until(async () => /복도 구역 · 처리 0 \/ 84곳/.test((await txt(pM, '.ac')).replace(/\s+/g, ' '))), "목록: '🚪 복도 구역 · 처리 0 / 84곳'");
+  ok(await until(async () => /복도 구역 · 처리 0 \/ 80곳/.test((await txt(pM, '.ac')).replace(/\s+/g, ' '))), "목록: '🚪 복도 구역 · 처리 0 / 80곳'");
   ok(/처리 0 \/ 417실/.test((await txt(pM, '.ac')).replace(/\s+/g, ' ')), '기존 객실 활동은 그대로 417실');
 
   console.log('② 정비보조: 칸 체크');
@@ -102,14 +102,18 @@ const txt = (page, sel) => page.locator(sel).first().innerText().catch(() => '')
   await until(async () => (await pA.locator('[data-ac="act"][data-id="' + CID + '"]').count()) === 1);
   await pA.click('[data-ac="act"][data-id="' + CID + '"]');
   ok(await until(async () => /31층/.test(await txt(pA, '.ac-fh'))), '처음 층 = 31층 (위에서부터)');
-  const tl = await pA.locator('.ac-tiles.z3 .ac-t').allInnerTexts();
-  ok(tl.length === 3 && /8호 앞/.test(tl[0]) && /고객용 엘베홀/.test(tl[1]) && /12호 앞/.test(tl[2]), '한 층 = 3칸 ' + JSON.stringify(tl));
+  const tl = await pA.locator('.ac-tiles.z3 button.ac-t').allInnerTexts();
+  ok(tl.length === 2 && /3108호 앞/.test(tl[0]) && /고객용 엘베홀/.test(tl[1]), '31층 = 3108호 앞 · 엘베홀 2칸 (3112호 없음) ' + JSON.stringify(tl));
   ok(await pA.locator('.ac-map button.ac-row').count() === 28 && await pA.locator('.ac-map button.ac-row').first().locator('.c').count() === 3, '전체 도면 28줄 × 3칸');
   await pA.click('.ac-t[data-r="3191"]');
   ok(await until(() => { const m = mark(db, CID, '3191'); return m && m.s === '완료' && m.w === '김정비'; }), '31F 8호 앞 → marks/3191 완료 (규칙 통과)');
-  await pA.click('.ac-t[data-r="3192"]'); await pA.click('.ac-t[data-r="3193"]');
-  ok(await until(async () => /31층 3 \/ 3/.test((await txt(pA, '.ac-fh')).replace(/\s+/g, ' '))), '31층 3 / 3');
-  ok(/처리 3 \/ 84곳/.test((await txt(pA, '.ac-sum')).replace(/\s+/g, ' ')), '처리 3 / 84곳');
+  await pA.click('.ac-t[data-r="3192"]');
+  ok(await until(async () => /31층 2 \/ 2/.test((await txt(pA, '.ac-fh')).replace(/\s+/g, ' '))), '31층 2 / 2');
+  ok(/처리 2 \/ 80곳/.test((await txt(pA, '.ac-sum')).replace(/\s+/g, ' ')), '처리 2 / 80곳');
+  await pA.click('.ac-row[data-v="12"]');
+  await until(async () => /12층/.test(await txt(pA, '.ac-fh')));
+  const t12 = await pA.locator('.ac-tiles.z3 button.ac-t').allInnerTexts();
+  ok(t12.length === 3 && /1208호 앞/.test(t12[0]) && /1212호 앞/.test(t12[2]), '12층 = 1208호 앞 · 엘베홀 · 1212호 앞 ' + JSON.stringify(t12));
   await pA.click('.ac-row[data-v="4"]');
   await until(async () => /4층/.test(await txt(pA, '.ac-fh')));
   await pA.click('[data-ac="mode"][data-v="issue"]');
@@ -119,7 +123,8 @@ const txt = (page, sel) => page.locator(sel).first().innerText().catch(() => '')
   ok(await until(() => { const m = mark(db, CID, '492'); return m && m.s === '이상' && m.m === '필터 파손'; }), '492 이상 저장');
   ok(await until(async () => /4F 고객용 엘베홀/.test(await txt(pA, '.ac'))), '이상 목록에 4F 고객용 엘베홀');
   await pA.click('[data-ac="mode"][data-v="done"]');
-  await pA.click('.ac-row[data-v="31"]');
+  await pA.click('.ac-row[data-v="4"]');
+  await sleep(600); await pA.evaluate(() => { const a = document.querySelector('.ac'); if (a) a.scrollTop = 0; }); await sleep(300);
   await pA.screenshot({ path: '/tmp/corr_phone.png', fullPage: true });
 
   console.log('③ 출력');
@@ -127,7 +132,7 @@ const txt = (page, sel) => page.locator(sel).first().innerText().catch(() => '')
   await pr.goto(BASE + 'print.html?id=' + CID);
   ok(await until(() => pr.evaluate(() => !!window.__printed), 15000), '출력 그림 완성');
   const pd = await pr.evaluate(() => D && { t: D.stats.target, p: D.stats.proc, i: D.stats.issue, crop: window.__crop });
-  ok(pd && pd.t === 84 && pd.p === 4 && pd.i === 1 && pd.crop && pd.crop.c1 === 2 && !pd.crop.crop, '출력 숫자 84 · 처리 4 · 이상 1 · 3열 ' + JSON.stringify(pd));
+  ok(pd && pd.t === 80 && pd.p === 3 && pd.i === 1 && pd.crop && pd.crop.c1 === 2 && !pd.crop.crop, '출력 숫자 80 · 처리 3 · 이상 1 · 3열 ' + JSON.stringify(pd));
   const durl = await pr.evaluate(() => typeof png === 'string' ? png : '');
   if (durl) fs.writeFileSync('/tmp/corr_print.png', Buffer.from(durl.split(',')[1], 'base64'));
 
@@ -135,7 +140,7 @@ const txt = (page, sel) => page.locator(sel).first().innerText().catch(() => '')
   await pM.click('.ac-top [data-ac="list"]').catch(() => {});
   await until(async () => (await pM.locator('[data-ac="act"][data-id="' + CID + '"]').count()) === 1);
   await pM.click('[data-ac="act"][data-id="' + CID + '"]');
-  ok(await until(async () => /층별 진도/.test(await txt(pM, '.ac')) && /김정비\s*4곳/.test(await txt(pM, '.ac'))), "현황 상세: 사람별 '김정비 4곳'");
+  ok(await until(async () => /층별 진도/.test(await txt(pM, '.ac')) && /김정비\s*3곳/.test(await txt(pM, '.ac'))), "현황 상세: 사람별 '김정비 3곳'");
   await pM.click('.ac-top [data-ac="list"]');
   await until(async () => (await pM.locator('[data-ac="edit"][data-id="' + CID + '"]').count()) === 1);
   await pM.click('[data-ac="edit"][data-id="' + CID + '"]');

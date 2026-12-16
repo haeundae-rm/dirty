@@ -1420,7 +1420,8 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
       // 한 층 (크게)
       var rs = roomsOf(f), fd = rs.filter(function(r){ return !isEx(r) && markOf(r); }).length, ft = rs.filter(function(r){ return !isEx(r); }).length, i = fs.indexOf(f);
       h += '<div class="ac-card" style="--ac:'+hex+'"><div class="ac-fh"><button data-ac="fl" data-v="'+(fs[i - 1] || '')+'"'+(i > 0 ? '' : ' disabled')+' aria-label="위층">▲</button><b>'+f+'층 <span style="font-size:15px;color:var(--muted)">'+fd+' / '+ft+'</span></b><button data-ac="fl" data-v="'+(fs[i + 1] || '')+'"'+(i < fs.length - 1 ? '' : ' disabled')+' aria-label="아래층">▼</button></div>'+
-        '<div class="ac-tiles'+(isC() ? ' z3' : '')+'">'+rs.map(function(r){
+        '<div class="ac-tiles'+(isC() ? ' z3' : '')+'">'+(isC() ? [91, 92, 93].map(function(n){ var r = String(f * 100 + n); return rs.indexOf(r) >= 0 ? r : '-' + n; }) : rs).map(function(r){
+          if (r.charAt(0) === '-') return '<span class="ac-t x" style="visibility:hidden"></span>';   // 그 층에 없는 구역 (예: 4층 12호) — 자리만
           var m = markOf(r), x = isEx(r), tg = tagsOf(m), cls = x ? ' x' : m ? (m.s === '이상' ? (tg.length ? ' i k' : ' i') : ' d') : '', p = ac.pend[r] ? ' p' : '', lk = !x && locked(r, m) ? ' l' : '';
           var sub = x ? '대상 아님' : m ? (m.s === '이상' ? (tg.length ? '' : (m.memo || '이상')) : (m.w && m.w !== who() ? m.w : doneOf(ac.cur))) : '';
           return '<button class="ac-t'+cls+p+lk+'" data-ac="room" data-r="'+esc(r)+'"'+(tg.length ? ' style="border-color:'+itemOf(tg[0]).hex+';background:'+tint(tg)+'"' : '')+(x ? ' disabled' : '')+'>'+esc(lab(r))+(tg.length ? dots(tg) : '')+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</button>';
@@ -1558,7 +1559,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
     ['pointerup', 'pointercancel'].forEach(function(t){ document.addEventListener(t, pkEnd); });
     // 활동 종류 (12/17): 객실(417실) / 복도 구역(층마다 8호 앞 · 고객용 엘베홀 · 12호 앞). 만들 때만 고르고, 수정 때는 보여 주기만
     function kindForm(f){
-      var K = [['객실', '🏨 객실', '417실 · 객실마다 체크'], ['복도', '🚪 복도 구역', '4~31층 · 층마다 8호 앞 · 고객용 엘베홀 · 12호 앞']];
+      var K = [['객실', '🏨 객실', '417실 · 객실마다 체크'], ['복도', '🚪 복도 구역', '4~31층 · 층마다 8호 앞 · 고객용 엘베홀 · 12호 앞 (4층 · 29~31층은 12호가 없어 2곳) · 모두 '+(window.actExcl ? actExcl.corr.length : 80)+'곳']];
       if (f.id) return '<div class="ac-lab">대상<span style="font-weight:800;font-size:15px;color:var(--ink)">'+(f.kind === '복도' ? '🚪 복도 구역 (층마다 8호 앞 · 고객용 엘베홀 · 12호 앞)' : '🏨 객실')+'</span></div>';
       return '<div class="ac-lab">대상<div class="ac-chips">'+K.map(function(k){ return '<button data-ac="kind" data-v="'+k[0]+'" aria-pressed="'+((f.kind || '객실') === k[0])+'">'+k[1]+'</button>'; }).join('')+'</div>'+
         '<span style="font-weight:600;font-size:12px">'+esc(K[f.kind === '복도' ? 1 : 0][2])+'</span></div>';
@@ -1571,7 +1572,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
         '<div class="ac-row2"><label class="ac-lab">시작일<input class="ac-in" type="date" id="ac-start" value="'+esc(f.start)+'"></label><label class="ac-lab">목표일 (선택)<input class="ac-in" type="date" id="ac-due" value="'+esc(f.due)+'"></label></div>'+
         kindForm(f)+
         (f.kind === '복도'
-          ? '<label class="ac-lab">대상에서 뺄 층 (선택)<input class="ac-in" id="ac-excl" placeholder="예: 29-31층 · 13층" value="'+esc(f.excl)+'"><span style="font-weight:600;font-size:12px">비워 두면 4~31층 × 3구역 = 84곳 전체가 대상이에요.</span></label>'+
+          ? '<label class="ac-lab">대상에서 뺄 층 (선택)<input class="ac-in" id="ac-excl" placeholder="예: 29-31층 · 13층" value="'+esc(f.excl)+'"><span style="font-weight:600;font-size:12px">비워 두면 '+(window.actExcl ? actExcl.corr.length : 80)+'곳 전체가 대상이에요. (층마다 엘베홀 + 실제 x08호 · x12호가 있는 층만 그 앞)</span></label>'+
             '<span class="ac-note" id="ac-exsum" style="margin:0;font-weight:800">'+esc(exSum(f.excl))+'</span>'
           : '<label class="ac-lab">대상에서 뺄 객실 (선택)<input class="ac-in" id="ac-excl" placeholder="예: 2901 · 29-31층 · 1,4,14-16호" value="'+esc(f.excl)+'"><span style="font-weight:600;font-size:12px">비워 두면 417실 전체가 대상이에요. 호수 라인(모든 층)은 \'1,4,14-16호\'처럼</span></label>'+
             '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="ac-big" style="width:auto;min-height:48px;padding:0 16px" data-ac="pick">🗺 도면에서 고르기</button><span class="ac-note" id="ac-exsum" style="margin:0;font-weight:800">'+esc(exSum(f.excl))+'</span></div>')+
