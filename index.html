@@ -265,7 +265,7 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
  .amode{flex-wrap:wrap}.amode>span{flex:1 1 100%;order:3}.amode button{white-space:nowrap;flex:0 0 auto}
 }
 </style>
-<link rel="stylesheet" href="aplus.css?v=2026.12.16-1">
+<link rel="stylesheet" href="aplus.css?v=2026.12.17-1">
 </head>
 <body>
 <header class="top">
@@ -277,11 +277,11 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
 <main id="main"><div class="notice"><strong>오늘 배정을 불러오고 있어요.</strong></div></main>
 <div id="sheet"></div>
 <script src="dlg.js?v=1"></script>
-<script src="server.js?v=2026.12.16-1"></script>
-<script src="act.js?v=2026.12.16-1"></script>
-<script src="autosup.js?v=2026.12.16-1"></script>
-<script src="autoreload.js?v=2026.12.16-1"></script>
-<script src="shim.js?v=2026.12.16-1"></script>
+<script src="server.js?v=2026.12.17-1"></script>
+<script src="act.js?v=2026.12.17-1"></script>
+<script src="autosup.js?v=2026.12.17-1"></script>
+<script src="autoreload.js?v=2026.12.17-1"></script>
+<script src="shim.js?v=2026.12.17-1"></script>
 <script>
 var plan = null, checks = {}, tab = null, dlg = null, busyChg = false, pver = 0;  // pver: 담당 변경 횟수. 변경 전에 출발한 응답의 담당 정보는 버림
 var openCards = {}, openSecs = {};
@@ -1117,6 +1117,9 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
 .ac-t.i{background:#FDECEC;border-color:#C62828;color:#8E1B1B}
 .ac-t.i::after{content:"!";position:absolute;top:2px;right:7px;font:900 15px var(--f-body);color:#C62828}
 .ac-t.x{opacity:.45;cursor:default;border-style:dashed}
+.ac-tiles.z3{grid-template-columns:repeat(3,1fr)}
+.ac-tiles.z3 .ac-t{min-height:76px;font:800 17px var(--f-body);word-break:keep-all;line-height:1.25;padding:6px 4px}
+.ac-tiles.z3 .ac-t.d::after{content:"○";font:900 22px var(--f-body);top:-1px;right:6px}
 /* 점검 항목 (2026-11-08): 번호 동그라미 · 지난 날짜 잠금 */
 .ac-t.k{background:var(--surface);border-color:var(--ink);color:var(--ink)}
 .ac-t.k::after{content:none}
@@ -1255,13 +1258,18 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
     }
     function reload(){ if (!ac || !ac.cur) return; var id = ac.cur.id; google.script.run.withSuccessHandler(function(d){ if (ac && ac.cur && ac.cur.id === id && !ac.queue.length) { ac.cur = d; draw(); } }).actGet(id, adminTok || ''); }
     // ---------- 도면 도구
-    function allFloors(){ var s = {}; (ac.rooms || []).forEach(function(r){ s[Math.floor(Number(r) / 100)] = 1; }); return Object.keys(s).map(Number).sort(function(a, b){ return b - a; }); }
+    // 복도 구역 활동 (12/17): 칸 = 층마다 8호 앞 · 고객용 엘베홀 · 12호 앞 (act.js CORR)
+    function U(){ return (ac && ac.cur && ac.cur.units) || ac.rooms || []; }
+    function isC(){ return !!(ac && ac.cur && ac.cur.kind === '복도'); }
+    function lab(r, full){ return window.actExcl && ac && ac.cur ? actExcl.label(r, ac.cur.kind, full) : String(r) + (full ? '호' : ''); }
+    function uw(a){ return a && a.kind === '복도' ? '곳' : '실'; }
+    function allFloors(){ var s = {}; U().forEach(function(r){ s[Math.floor(Number(r) / 100)] = 1; }); return Object.keys(s).map(Number).sort(function(a, b){ return b - a; }); }
     // 대상 구간 확대 (11/8): 대상 객실이 있는 층·호수 범위만 보여 줌. 범위가 전체의 70% 넘으면 그대로. '전체 도면 보기'(ac.full)로 전환
     function view(){
-      var c = ac.cur; if (!c) return { crop: false };
+      var c = ac.cur; if (!c || isC()) return { crop: false };
       if (c._v && c._v.k === c.excl.join(',')) return c._v;
       var ex = {}; c.excl.forEach(function(r){ ex[r] = 1; });
-      var t = (ac.rooms || []).filter(function(r){ return !ex[r]; }), v = { k: c.excl.join(','), crop: false };
+      var t = U().filter(function(r){ return !ex[r]; }), v = { k: c.excl.join(','), crop: false };
       if (t.length) {
         var ls = t.map(function(r){ return Number(r) % 100; }), fs = t.map(function(r){ return Math.floor(Number(r) / 100); });
         v.l0 = Math.min.apply(null, ls); v.l1 = Math.max.apply(null, ls); v.f0 = Math.min.apply(null, fs); v.f1 = Math.max.apply(null, fs);
@@ -1271,14 +1279,14 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
     }
     function zoomed(){ return !ac.full && view().crop; }
     function floors(){ var v = view(); return allFloors().filter(function(f){ return !zoomed() || (f >= v.f0 && f <= v.f1); }); }
-    function roomsOf(f){ var v = view(), z = zoomed(); return (ac.rooms || []).filter(function(r){ var l = Number(r) % 100; return Math.floor(Number(r) / 100) === f && (!z || (l >= v.l0 && l <= v.l1)); }); }
+    function roomsOf(f){ var v = view(), z = zoomed(); return U().filter(function(r){ var l = Number(r) % 100; return Math.floor(Number(r) / 100) === f && (!z || (l >= v.l0 && l <= v.l1)); }); }
     function markOf(r){ var p = ac.pend[r]; if (p) return p.s === '취소' ? null : p; return ac.cur && ac.cur.marks[r] || null; }
     function isEx(r){ return ac.cur && ac.cur.excl.indexOf(r) >= 0; }
     function firstOpenFloor(){ var fs = floors(); for (var i = 0; i < fs.length; i++) if (roomsOf(fs[i]).some(function(r){ return !isEx(r) && !markOf(r); })) return fs[i]; return fs[0]; }
     function stats(){   // 서버 숫자 + 아직 저장 중인 체크까지 반영
       var t = 0, d = 0, is = 0, bi = {};
       its().forEach(function(i){ bi[i.k] = 0; });
-      (ac.rooms || []).forEach(function(r){ if (isEx(r)) return; t++; var m = markOf(r); if (m) { if (m.s === '이상') { is++; (m.t || []).forEach(function(k){ if (k in bi) bi[k]++; }); } else d++; } });
+      U().forEach(function(r){ if (isEx(r)) return; t++; var m = markOf(r); if (m) { if (m.s === '이상') { is++; (m.t || []).forEach(function(k){ if (k in bi) bi[k]++; }); } else d++; } });
       return { target: t, done: d, issue: is, proc: d + is, pct: t ? Math.round((d + is) / t * 1000) / 10 : 0, items: bi };
     }
     // ---------- 점검 항목 · 잠금 (2026-11-08)
@@ -1341,7 +1349,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
       h += L.map(function(a){
         var s = a.stats, ask = ac.askId === a.id ? ac.askKind : '';
         return '<div class="ac-item"><div class="t"><span class="ac-dot" style="background:'+a.hex+'"></span>'+esc(a.name)+(a.status === '진행' ? '<span class="ac-badge live">진행 중</span>' : '<span class="ac-badge">'+esc(a.status)+'</span>')+'</div>'+
-          '<div class="m">처리 '+s.proc+' / '+s.target+'실 ('+s.pct+'%)'+(s.issue ? ' · <b style="color:#C62828">이상 '+s.issue+'</b>' : '')+(s.today ? ' · 오늘 '+s.today+'실' : '')+(a.due ? ' · 목표 '+md(a.due) : '')+'</div>'+bar(s, a.hex)+legend(a.items, s.items, a.hex, s.done, doneOf(a))+
+          '<div class="m">'+(a.kind === '복도' ? '🚪 복도 구역 · ' : '')+'처리 '+s.proc+' / '+s.target+uw(a)+' ('+s.pct+'%)'+(s.issue ? ' · <b style="color:#C62828">이상 '+s.issue+'</b>' : '')+(s.today ? ' · 오늘 '+s.today+uw(a) : '')+(a.due ? ' · 목표 '+md(a.due) : '')+'</div>'+bar(s, a.hex)+legend(a.items, s.items, a.hex, s.done, doneOf(a))+
           (a.memo ? '<div class="m">'+esc(a.memo)+'</div>' : '')+
           '<div class="acts2"><button class="go" data-ac="act" data-id="'+esc(a.id)+'">'+(adminTok ? '도면 열기' : '체크하러 가기')+'</button>'+printLink(a, false)+
           (adminTok ? '<button data-ac="edit" data-id="'+esc(a.id)+'">수정</button>'+
@@ -1361,7 +1369,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
       return h + A2.acts.map(function(a){
         var s2 = a.stats, ask = ac.askId === a.id ? ac.askKind : '', can = a.ready;
         return '<div class="ac-item"><div class="t"><span class="ac-dot" style="background:'+a.hex+'"></span>'+esc(a.name)+'<span class="ac-badge">보관</span></div>'+
-          '<div class="m">'+esc(md(a.start))+(a.ended ? ' ~ '+esc(md(kday(a.ended))) : '')+' · 처리 '+s2.proc+' / '+s2.target+'실 ('+s2.pct+'%) · 체크 기록 '+(a.ready ? a.docs+'건' : '확인 중')+'</div>'+
+          '<div class="m">'+esc(md(a.start))+(a.ended ? ' ~ '+esc(md(kday(a.ended))) : '')+' · 처리 '+s2.proc+' / '+s2.target+uw(a)+' ('+s2.pct+'%) · 체크 기록 '+(a.ready ? a.docs+'건' : '확인 중')+'</div>'+
           '<div class="acts2"><button class="go" data-ac="act" data-id="'+esc(a.id)+'">도면 보기</button>'+printLink(a, false)+
           '<button data-ac="st" data-k="꺼내기" data-id="'+esc(a.id)+'">다시 꺼내기</button>'+
           (can ? '<button class="'+(ask === '삭제' ? 'ask' : '')+'" data-ac="st" data-k="삭제" data-id="'+esc(a.id)+'">'+(ask === '삭제' ? (a.docs ? '한 번 더 누르면 체크 '+a.docs+'건까지 모두 지워요' : '한 번 더 누르면 완전히 지워요') : '🗑 완전 삭제'+(a.docs ? ' (체크 '+a.docs+'건 포함)' : ''))+'</button>' : '')+'</div>'+
@@ -1376,7 +1384,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
         var from = a.start && a.start > addDays(today, -13) ? a.start : addDays(today, -13), days = [];
         for (var d = from; d <= today; d = addDays(d, 1)) days.push(d);
         var mx = Math.max.apply(null, days.map(function(x){ return (st.days || {})[x] || 0; }).concat([1]));
-        h += '<div class="ac-sub">날짜별 처리 <span style="font-weight:600;color:var(--muted);font-size:12px">객실마다 마지막 체크한 날 기준</span></div><div class="ac-days">'+days.map(function(x){
+        h += '<div class="ac-sub">날짜별 처리 <span style="font-weight:600;color:var(--muted);font-size:12px">'+(a.kind === '복도' ? '칸' : '객실')+'마다 마지막 체크한 날 기준</span></div><div class="ac-days">'+days.map(function(x){
           var n = (st.days || {})[x] || 0, p = x.split('-');
           return '<div class="'+(x === today ? 'td' : '')+'">'+(n ? '<b>'+n+'</b>' : '')+'<i class="'+(n ? '' : 'z')+'" style="height:'+(n ? Math.max(4, n / mx * 100) : 2)+'%"></i><span>'+Number(p[1])+'/'+Number(p[2])+'</span></div>';
         }).join('')+'</div>';
@@ -1390,7 +1398,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
       // 사람별
       var ws = Object.keys(st.workers || {}).sort(function(x, y){ return st.workers[y] - st.workers[x]; });
       h += '<div class="ac-sub">사람별 <span style="font-weight:600;color:var(--muted);font-size:12px">전체 · 오늘</span></div>'+
-        (ws.length ? '<div class="ac-list">'+ws.map(function(n){ var t = (st.workersToday || {})[n] || 0; return '<div><span>'+esc(n)+'</span><span><b>'+st.workers[n]+'실</b>'+(t ? ' <span style="color:var(--done);font-weight:800">· 오늘 '+t+'</span>' : '')+'</span></div>'; }).join('')+'</div>'
+        (ws.length ? '<div class="ac-list">'+ws.map(function(n){ var t = (st.workersToday || {})[n] || 0; return '<div><span>'+esc(n)+'</span><span><b>'+st.workers[n]+uw(a)+'</b>'+(t ? ' <span style="color:var(--done);font-weight:800">· 오늘 '+t+'</span>' : '')+'</span></div>'; }).join('')+'</div>'
           : '<p class="ac-note" style="margin:0">아직 체크한 사람이 없어요.</p>');
       return h + '<p class="ac-note">숫자는 실시간으로 바뀌어요. 출력은 위 \'도면 출력\' 버튼.</p></div>';
     }
@@ -1399,27 +1407,28 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
       var a = ac.cur; if (!a) return '<div class="ac-card">'+(ac.err ? '<p class="ac-err">'+esc(ac.err)+'</p>' : '도면 불러오는 중…')+'</div>';
       var s = stats(), hex = a.hex, fs = floors(), f = ac.floor, h = '';
       h += '<div class="ac-card" style="--ac:'+hex+'"><h3><span class="ac-dot" style="background:'+hex+'"></span>'+esc(a.name)+'</h3>'+
-        '<div class="ac-sum">처리 <b>'+s.proc+'</b> / '+s.target+'실 · <b>'+s.pct+'%</b>'+(s.issue ? ' · <span style="color:#C62828">'+(its().length ? '항목 있음 ' : '이상 ')+s.issue+'</span>' : '')+'</div>'+bar(s, hex)+legend(its(), s.items, hex, s.done, doneOf(a))+
+        '<div class="ac-sum">처리 <b>'+s.proc+'</b> / '+s.target+uw(a)+' · <b>'+s.pct+'%</b>'+(s.issue ? ' · <span style="color:#C62828">'+(its().length ? '항목 있음 ' : '이상 ')+s.issue+'</span>' : '')+'</div>'+bar(s, hex)+legend(its(), s.items, hex, s.done, doneOf(a))+
         (a.due ? '<p class="ac-note">목표 '+md(a.due)+(a.memo ? ' · '+esc(a.memo) : '')+'</p>' : a.memo ? '<p class="ac-note">'+esc(a.memo)+'</p>' : '')+'</div>';
       h += printLink(a, true);
       h += lockCard(a);
       if (a.status !== '진행') h += '<div class="ac-card"><p class="ac-err" style="color:var(--muted)">끝난 활동이라 보기만 할 수 있어요.</p></div>';
       else if (its().length) h += '<div class="ac-seg"><button data-ac="mode" data-v="done" aria-pressed="'+(ac.mode === 'done')+'">✔ '+esc(doneOf(a))+'</button><button class="iss" data-ac="mode" data-v="issue" aria-pressed="'+(ac.mode === 'issue')+'">🎨 항목 체크</button></div>'+
-        '<p class="ac-note" style="margin:-4px 2px 0">'+(ac.mode === 'issue' ? '객실을 누르면 해당하는 항목을 모두 골라요. 끝나면 \''+esc(doneOf(a))+'\'(으)로 돌아오세요.' : '객실을 누르면 '+esc(doneOf(a))+', 한 번 더 누르면 취소돼요.')+'</p>';
+        '<p class="ac-note" style="margin:-4px 2px 0">'+(ac.mode === 'issue' ? (isC() ? '칸' : '객실')+'을 누르면 해당하는 항목을 모두 골라요. 끝나면 \''+esc(doneOf(a))+'\'(으)로 돌아오세요.' : (isC() ? '칸' : '객실')+'을 누르면 '+esc(doneOf(a))+', 한 번 더 누르면 취소돼요.')+'</p>';
       else h += '<div class="ac-seg"><button data-ac="mode" data-v="done" aria-pressed="'+(ac.mode === 'done')+'">✔ '+esc(a.doneName || '완료 체크')+'</button><button class="iss" data-ac="mode" data-v="issue" aria-pressed="'+(ac.mode === 'issue')+'">❗ 이상 표시</button></div>'+
-        '<p class="ac-note" style="margin:-4px 2px 0">'+(ac.mode === 'issue' ? '객실을 누르면 이상 내용을 적어요. 끝나면 \'완료 체크\'로 돌아오세요.' : '객실을 누르면 완료, 한 번 더 누르면 취소돼요.')+'</p>';
+        '<p class="ac-note" style="margin:-4px 2px 0">'+(ac.mode === 'issue' ? (isC() ? '칸' : '객실')+'을 누르면 이상 내용을 적어요. 끝나면 \'완료 체크\'로 돌아오세요.' : (isC() ? '칸' : '객실')+'을 누르면 완료, 한 번 더 누르면 취소돼요.')+'</p>';
       if (ac.err) h += '<p class="ac-err">'+esc(ac.err)+'</p>';
       // 한 층 (크게)
       var rs = roomsOf(f), fd = rs.filter(function(r){ return !isEx(r) && markOf(r); }).length, ft = rs.filter(function(r){ return !isEx(r); }).length, i = fs.indexOf(f);
       h += '<div class="ac-card" style="--ac:'+hex+'"><div class="ac-fh"><button data-ac="fl" data-v="'+(fs[i - 1] || '')+'"'+(i > 0 ? '' : ' disabled')+' aria-label="위층">▲</button><b>'+f+'층 <span style="font-size:15px;color:var(--muted)">'+fd+' / '+ft+'</span></b><button data-ac="fl" data-v="'+(fs[i + 1] || '')+'"'+(i < fs.length - 1 ? '' : ' disabled')+' aria-label="아래층">▼</button></div>'+
-        '<div class="ac-tiles">'+rs.map(function(r){
+        '<div class="ac-tiles'+(isC() ? ' z3' : '')+'">'+(isC() ? [91, 92, 93].map(function(n){ var r = String(f * 100 + n); return rs.indexOf(r) >= 0 ? r : '-' + n; }) : rs).map(function(r){
+          if (r.charAt(0) === '-') return '<span class="ac-t x" style="visibility:hidden"></span>';   // 그 층에 없는 구역 (예: 4층 12호) — 자리만
           var m = markOf(r), x = isEx(r), tg = tagsOf(m), cls = x ? ' x' : m ? (m.s === '이상' ? (tg.length ? ' i k' : ' i') : ' d') : '', p = ac.pend[r] ? ' p' : '', lk = !x && locked(r, m) ? ' l' : '';
           var sub = x ? '대상 아님' : m ? (m.s === '이상' ? (tg.length ? '' : (m.memo || '이상')) : (m.w && m.w !== who() ? m.w : doneOf(ac.cur))) : '';
-          return '<button class="ac-t'+cls+p+lk+'" data-ac="room" data-r="'+esc(r)+'"'+(tg.length ? ' style="border-color:'+itemOf(tg[0]).hex+';background:'+tint(tg)+'"' : '')+(x ? ' disabled' : '')+'>'+esc(r)+(tg.length ? dots(tg) : '')+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</button>';
+          return '<button class="ac-t'+cls+p+lk+'" data-ac="room" data-r="'+esc(r)+'"'+(tg.length ? ' style="border-color:'+itemOf(tg[0]).hex+';background:'+tint(tg)+'"' : '')+(x ? ' disabled' : '')+'>'+esc(lab(r))+(tg.length ? dots(tg) : '')+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</button>';
         }).join('')+'</div></div>';
       // 전체 도면 (작게) — 줄을 누르면 그 층으로
-      var V = view(), Z = zoomed(), L0 = Z ? V.l0 : 1, L1 = Z ? V.l1 : 17, gcol = ' style="grid-template-columns:repeat('+(L1 - L0 + 1)+',1fr)"';
-      var hdr = ''; if (Z) { hdr = '<div class="ac-row" style="cursor:default;background:none;outline:0"><span class="fl"></span><span class="cells"'+gcol+'>'; for (var hl = L0; hl <= L1; hl++) hdr += '<b style="font:700 10px var(--f-num);color:var(--muted);text-align:center">'+hl+'</b>'; hdr += '</span><span class="pc"></span></div>'; }
+      var V = view(), Z = zoomed(), L0 = isC() ? 91 : Z ? V.l0 : 1, L1 = isC() ? 93 : Z ? V.l1 : 17, gcol = ' style="grid-template-columns:repeat('+(L1 - L0 + 1)+',1fr)"';
+      var hdr = ''; if (isC()) { hdr = '<div class="ac-row" style="cursor:default;background:none;outline:0"><span class="fl"></span><span class="cells"'+gcol+'>'+actExcl.zones.map(function(z){ return '<b style="font:700 11px var(--f-body);color:var(--muted);text-align:center">'+esc(z.s)+'</b>'; }).join('')+'</span><span class="pc"></span></div>'; } else if (Z) { hdr = '<div class="ac-row" style="cursor:default;background:none;outline:0"><span class="fl"></span><span class="cells"'+gcol+'>'; for (var hl = L0; hl <= L1; hl++) hdr += '<b style="font:700 10px var(--f-num);color:var(--muted);text-align:center">'+hl+'</b>'; hdr += '</span><span class="pc"></span></div>'; }
       h += '<div class="ac-card" style="--ac:'+hex+'"><h3 style="font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">전체 도면 <span style="font-weight:600;color:var(--muted);font-size:13px;flex:1">'+(Z ? '대상 구간만 · '+V.f0+'~'+V.f1+'층 · '+V.l0+'~'+V.l1+'호' : '줄을 누르면 그 층으로')+'</span>'+
         (V.crop ? '<button class="ghost" style="min-height:36px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font:700 13px var(--f-body);padding:0 10px;cursor:pointer" data-ac="full">'+(Z ? '전체 도면 보기' : '대상 구간만 보기')+'</button>' : '')+'</h3><div class="ac-map">'+hdr+fs.map(function(fl){
           var rr = roomsOf(fl), byLine = {}; rr.forEach(function(r){ byLine[Number(r) % 100] = r; });
@@ -1428,34 +1437,34 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
           return '<button class="ac-row'+(fl === f ? ' on' : '')+'" data-ac="fl" data-v="'+fl+'"><span class="fl">'+fl+'</span><span class="cells"'+gcol+'>'+cells+'</span><span class="pc">'+(t ? Math.round(d / t * 100) : 0)+'%</span></button>';
         }).join('')+'</div></div>';
       // 이상 객실 목록
-      var iss = (ac.rooms || []).filter(function(r){ var m = markOf(r); return m && m.s === '이상'; });
+      var iss = U().filter(function(r){ var m = markOf(r); return m && m.s === '이상'; });
       if (iss.length && its().length) {   // 항목별 객실 목록 (교체·수리 업체에 넘길 목록)
         h += '<div class="ac-card"><h3 style="font-size:15px">🎨 항목별 객실</h3>'+its().map(function(i){
           var rs = iss.filter(function(r){ return tagsOf(markOf(r)).indexOf(i.k) >= 0; });
-          return '<div class="ac-grp"><div><b class="ac-n" style="background:'+i.hex+'">'+esc(i.k)+'</b> <b>'+esc(i.n)+'</b> · '+rs.length+'실</div>'+(rs.length ? '<div class="rs">'+rs.map(esc).join(' · ')+'</div>' : '')+'</div>';
+          return '<div class="ac-grp"><div><b class="ac-n" style="background:'+i.hex+'">'+esc(i.k)+'</b> <b>'+esc(i.n)+'</b> · '+rs.length+uw(ac.cur)+'</div>'+(rs.length ? '<div class="rs">'+rs.map(function(r){ return esc(isC() ? lab(r, true) : r); }).join(' · ')+'</div>' : '')+'</div>';
         }).join('');
         var mm = iss.filter(function(r){ return markOf(r).memo; });
-        if (mm.length) h += '<div class="ac-grp"><div><b>메모</b></div><div class="ac-list">'+mm.map(function(r){ var m = markOf(r); return '<div><span><b>'+esc(r)+'</b> '+esc(m.memo)+'</span><span style="color:var(--muted)">'+esc(m.w || '')+'</span></div>'; }).join('')+'</div></div>';
+        if (mm.length) h += '<div class="ac-grp"><div><b>메모</b></div><div class="ac-list">'+mm.map(function(r){ var m = markOf(r); return '<div><span><b>'+esc(isC() ? lab(r, true) : r)+'</b> '+esc(m.memo)+'</span><span style="color:var(--muted)">'+esc(m.w || '')+'</span></div>'; }).join('')+'</div></div>';
         h += '</div>';
-      } else if (iss.length) h += '<div class="ac-card"><h3 style="font-size:15px;color:#C62828">❗ 이상 있는 객실 '+iss.length+'</h3><div class="ac-list">'+iss.map(function(r){ var m = markOf(r); return '<div><span><b>'+esc(r)+'</b> '+esc(m.memo || '')+'</span><span style="color:var(--muted)">'+esc(m.w || '')+'</span></div>'; }).join('')+'</div></div>';
+      } else if (iss.length) h += '<div class="ac-card"><h3 style="font-size:15px;color:#C62828">❗ 이상 있는 '+(isC() ? '구역' : '객실')+' '+iss.length+'</h3><div class="ac-list">'+iss.map(function(r){ var m = markOf(r); return '<div><span><b>'+esc(isC() ? lab(r, true) : r)+'</b> '+esc(m.memo || '')+'</span><span style="color:var(--muted)">'+esc(m.w || '')+'</span></div>'; }).join('')+'</div></div>';
       if (adminTok) h += detailHtml(a);
       return h;
     }
     function askHtml(){
       var r = ac.ask.room, m = markOf(r), memo = ac.ask.memo, X = '<button class="ac-big" style="background:var(--surface);color:var(--ink);border:1.5px solid var(--line)" data-ac="askx">닫기</button>';
-      if (ac.ask.kind === 'lock') return '<div class="ac-pop"><div class="pn"><h3>🔒 '+esc(r)+'호 · '+esc(md(ac.ask.day))+' 체크됨</h3><p class="ac-note" style="margin:0;font-size:16px">'+(ac.ask.why === 'admin' ? '관리자가 잠근 기록이라' : '지난 날짜 기록이라')+' 바꿀 수 없어요. 고칠 게 있으면 관리자에게 말씀해 주세요.</p>'+X+'</div></div>';
-      if (ac.ask.kind === 'other') return '<div class="ac-pop"><div class="pn"><h3>'+esc(r)+'호 · '+esc(ac.ask.w)+' 님이 체크함</h3><p class="ac-note" style="margin:0;font-size:16px">오늘 다른 분이 체크한 객실이에요. 정말 지울까요?</p>'+
+      if (ac.ask.kind === 'lock') return '<div class="ac-pop"><div class="pn"><h3>🔒 '+esc(lab(r, true))+' · '+esc(md(ac.ask.day))+' 체크됨</h3><p class="ac-note" style="margin:0;font-size:16px">'+(ac.ask.why === 'admin' ? '관리자가 잠근 기록이라' : '지난 날짜 기록이라')+' 바꿀 수 없어요. 고칠 게 있으면 관리자에게 말씀해 주세요.</p>'+X+'</div></div>';
+      if (ac.ask.kind === 'other') return '<div class="ac-pop"><div class="pn"><h3>'+esc(lab(r, true))+' · '+esc(ac.ask.w)+' 님이 체크함</h3><p class="ac-note" style="margin:0;font-size:16px">오늘 다른 분이 체크한 '+(isC() ? '칸' : '객실')+'이에요. 정말 지울까요?</p>'+
         '<button class="ac-big" style="background:var(--warn)" data-ac="unmark">체크 지우기</button>'+X+'</div></div>';
       if (its().length) {
         var sel = ac.ask.t || [];
-        return '<div class="ac-pop"><div class="pn"><h3>'+esc(r)+'호 · 해당하는 것 모두 누르기</h3>'+
+        return '<div class="ac-pop"><div class="pn"><h3>'+esc(lab(r, true))+' · 해당하는 것 모두 누르기</h3>'+
           '<div class="ac-ik">'+its().map(function(i){ var on = sel.indexOf(i.k) >= 0; return '<button data-ac="tg" data-v="'+esc(i.k)+'" aria-pressed="'+on+'" style="--ik:'+i.hex+'"><b class="ac-n" style="background:'+i.hex+'">'+esc(i.k)+'</b>'+esc(i.n)+'<span class="ck">✓</span></button>'; }).join('')+'</div>'+
           '<input class="ac-in" id="ac-memo" maxlength="30" placeholder="메모 (선택) 예: 의자 4개 중 1개" value="'+esc(memo || '')+'">'+
           (ac.ask.err ? '<p class="ac-err" style="margin:0">'+esc(ac.ask.err)+'</p>' : '')+
           '<button class="ac-big" style="background:#C62828" data-ac="issave">'+(sel.length ? sel.length+'개 저장' : '저장')+'</button>'+
           (m ? '<div class="ac-row2"><button class="ac-big green" data-ac="todone">✔ '+esc(doneOf(ac.cur))+'(으)로</button><button class="ac-big" style="background:var(--muted)" data-ac="unmark">체크 지우기</button></div>' : '')+X+'</div></div>';
       }
-      return '<div class="ac-pop"><div class="pn"><h3>'+esc(r)+'호 · 이상 있음</h3><p class="ac-note" style="margin:0;font-size:15px">무엇이 문제인지 골라 주세요. 직접 적어도 돼요.</p>'+
+      return '<div class="ac-pop"><div class="pn"><h3>'+esc(lab(r, true))+' · 이상 있음</h3><p class="ac-note" style="margin:0;font-size:15px">무엇이 문제인지 골라 주세요. 직접 적어도 돼요.</p>'+
         '<div class="ac-chips">'+MEMOS.map(function(x){ return '<button data-ac="memo" data-v="'+esc(x)+'" aria-pressed="'+(memo === x)+'">'+esc(x)+'</button>'; }).join('')+'</div>'+
         '<input class="ac-in" id="ac-memo" maxlength="30" placeholder="예: 이불장 안쪽 얼룩" value="'+esc(memo || '')+'">'+
         '<button class="ac-big" style="background:#C62828" data-ac="issave">❗ 이상으로 저장</button>'+
@@ -1465,8 +1474,9 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
     // ---------- 대상 객실 고르기 (도면, 11/8): 칸 누르기 · 드래그로 칠하기 · 층/라인 한꺼번에. 저장은 짧은 글(1,4,14-16호, 29-31층, 2901 …)
     function exSum(t){
       var X = window.actExcl; if (!X) return '';
-      var bad = X.bad(t || ''); if (bad.length) return '확인 필요: ' + bad.slice(0, 3).join(', ');
-      var n = X.parse(t || '').length; return '대상 ' + (X.rooms.length - n) + '실 · 제외 ' + n + '실';
+      var kd = (ac && ac.f && ac.f.kind) || '객실', w = kd === '복도' ? '곳' : '실';
+      var bad = X.bad(t || '', kd); if (bad.length) return '확인 필요: ' + bad.slice(0, 3).join(', ');
+      var n = X.parse(t || '', kd).length; return '대상 ' + (X.unitsOf(kd).length - n) + w + ' · 제외 ' + n + w;
     }
     function pkRooms(){ return (window.actExcl && actExcl.rooms) || ac.rooms || []; }
     function pkOpen(){
@@ -1547,14 +1557,25 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
       pkSum();
     }
     ['pointerup', 'pointercancel'].forEach(function(t){ document.addEventListener(t, pkEnd); });
+    // 활동 종류 (12/17): 객실(417실) / 복도 구역(층마다 8호 앞 · 고객용 엘베홀 · 12호 앞). 만들 때만 고르고, 수정 때는 보여 주기만
+    function kindForm(f){
+      var K = [['객실', '🏨 객실', '417실 · 객실마다 체크'], ['복도', '🚪 복도 구역', '4~31층 · 층마다 8호 앞 · 고객용 엘베홀 · 12호 앞 (4층 · 29~31층은 12호가 없어 2곳) · 모두 '+(window.actExcl ? actExcl.corr.length : 80)+'곳']];
+      if (f.id) return '<div class="ac-lab">대상<span style="font-weight:800;font-size:15px;color:var(--ink)">'+(f.kind === '복도' ? '🚪 복도 구역 (층마다 8호 앞 · 고객용 엘베홀 · 12호 앞)' : '🏨 객실')+'</span></div>';
+      return '<div class="ac-lab">대상<div class="ac-chips">'+K.map(function(k){ return '<button data-ac="kind" data-v="'+k[0]+'" aria-pressed="'+((f.kind || '객실') === k[0])+'">'+k[1]+'</button>'; }).join('')+'</div>'+
+        '<span style="font-weight:600;font-size:12px">'+esc(K[f.kind === '복도' ? 1 : 0][2])+'</span></div>';
+    }
     function formHtml(){
       var f = ac.f, cs = Object.keys(ac.colors || {}), h = '';
       h += '<div class="ac-card" style="display:flex;flex-direction:column;gap:12px">'+
         '<label class="ac-lab">활동 이름<input class="ac-in" id="ac-name" maxlength="40" placeholder="예: 이불장 얼룩 점검" value="'+esc(f.name)+'"></label>'+
         '<div class="ac-lab">도면 색<div class="ac-chips">'+cs.map(function(c){ return '<button data-ac="color" data-v="'+esc(c)+'" aria-pressed="'+(f.color === c)+'"><span class="ac-dot" style="background:'+ac.colors[c]+'"></span>'+esc(c)+'</button>'; }).join('')+'</div></div>'+
         '<div class="ac-row2"><label class="ac-lab">시작일<input class="ac-in" type="date" id="ac-start" value="'+esc(f.start)+'"></label><label class="ac-lab">목표일 (선택)<input class="ac-in" type="date" id="ac-due" value="'+esc(f.due)+'"></label></div>'+
-        '<label class="ac-lab">대상에서 뺄 객실 (선택)<input class="ac-in" id="ac-excl" placeholder="예: 2901 · 29-31층 · 1,4,14-16호" value="'+esc(f.excl)+'"><span style="font-weight:600;font-size:12px">비워 두면 417실 전체가 대상이에요. 호수 라인(모든 층)은 \'1,4,14-16호\'처럼</span></label>'+
-        '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="ac-big" style="width:auto;min-height:48px;padding:0 16px" data-ac="pick">🗺 도면에서 고르기</button><span class="ac-note" id="ac-exsum" style="margin:0;font-weight:800">'+esc(exSum(f.excl))+'</span></div>'+
+        kindForm(f)+
+        (f.kind === '복도'
+          ? '<label class="ac-lab">대상에서 뺄 층 (선택)<input class="ac-in" id="ac-excl" placeholder="예: 29-31층 · 13층" value="'+esc(f.excl)+'"><span style="font-weight:600;font-size:12px">비워 두면 '+(window.actExcl ? actExcl.corr.length : 80)+'곳 전체가 대상이에요. (층마다 엘베홀 + 실제 x08호 · x12호가 있는 층만 그 앞)</span></label>'+
+            '<span class="ac-note" id="ac-exsum" style="margin:0;font-weight:800">'+esc(exSum(f.excl))+'</span>'
+          : '<label class="ac-lab">대상에서 뺄 객실 (선택)<input class="ac-in" id="ac-excl" placeholder="예: 2901 · 29-31층 · 1,4,14-16호" value="'+esc(f.excl)+'"><span style="font-weight:600;font-size:12px">비워 두면 417실 전체가 대상이에요. 호수 라인(모든 층)은 \'1,4,14-16호\'처럼</span></label>'+
+            '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="ac-big" style="width:auto;min-height:48px;padding:0 16px" data-ac="pick">🗺 도면에서 고르기</button><span class="ac-note" id="ac-exsum" style="margin:0;font-weight:800">'+esc(exSum(f.excl))+'</span></div>')+
         '<label class="ac-lab">메모 (선택, 정비보조에게 보여요)<input class="ac-in" id="ac-memo2" maxlength="100" placeholder="예: 이불장 안쪽까지 확인, 얼룩은 이상으로" value="'+esc(f.memo)+'"></label>'+
         itemsForm(f)+
         '<label class="ac-lab">\'완료\' 이름 (선택)<input class="ac-in" id="ac-done" maxlength="10" placeholder="예: 정비 완료 · 제거 완료" value="'+esc(f.doneName || '')+'"><span style="font-weight:600;font-size:12px">비워 두면 \''+((f.items || []).length ? '이상 없음' : '완료')+'\'</span></label></div>';
@@ -1639,9 +1660,10 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
       if (k === 'askx') { ac.ask = null; draw(); return; }
       if (!adminTok || acBusy) return;
       // 관리자
-      if (k === 'new') { var td = (ac.list && ac.list.today) || ''; ac.f = { id: '', name: '', color: '민트', start: td, due: '', excl: '', memo: '', items: [], doneName: '' }; ac.stage = 'form'; ac.err = ''; ac.jump = true; draw(); return; }
-      if (k === 'edit') { var a = ac.list.acts.filter(function(x){ return x.id === id; })[0]; if (!a) return; ac.f = { id: a.id, name: a.name, color: a.color, start: a.start, due: a.due, excl: a.exclText || '', memo: a.memo, doneName: a.doneName || '', items: (a.items || []).map(function(i){ return { k: i.k, n: i.n, c: i.c }; }) }; ac.stage = 'form'; ac.err = ''; ac.jump = true; draw(); return; }
+      if (k === 'new') { var td = (ac.list && ac.list.today) || ''; ac.f = { id: '', kind: '객실', name: '', color: '민트', start: td, due: '', excl: '', memo: '', items: [], doneName: '' }; ac.stage = 'form'; ac.err = ''; ac.jump = true; draw(); return; }
+      if (k === 'edit') { var a = ac.list.acts.filter(function(x){ return x.id === id; })[0]; if (!a) return; ac.f = { id: a.id, kind: a.kind || '객실', name: a.name, color: a.color, start: a.start, due: a.due, excl: a.exclText || '', memo: a.memo, doneName: a.doneName || '', items: (a.items || []).map(function(i){ return { k: i.k, n: i.n, c: i.c }; }) }; ac.stage = 'form'; ac.err = ''; ac.jump = true; draw(); return; }
       if (k === 'color' && ac.f) { ac.f.color = v; draw(); return; }
+      if (k === 'kind' && ac.f && !ac.f.id) { if (ac.f.kind !== v) ac.f.excl = ''; ac.f.kind = v === '복도' ? '복도' : '객실'; draw(); return; }
       if (k === 'pick' && ac.f) { pkOpen(); return; }
       if (k === 'pickx' && ac.pk) { ac.pk = null; ac.stage = 'form'; ac.jump = true; draw(); return; }
       if (k === 'pkmode' && ac.pk) { ac.pk.mode = v; draw(); return; }
@@ -1744,9 +1766,9 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
 </script>
 
 <script>SupShim.post();</script>
-<script src="distcalc.js?v=2026.12.16-1"></script>
-<script src="dist.js?v=2026.12.16-1"></script>
-<script src="staff.js?v=2026.12.16-1"></script>
+<script src="distcalc.js?v=2026.12.17-1"></script>
+<script src="dist.js?v=2026.12.17-1"></script>
+<script src="staff.js?v=2026.12.17-1"></script>
 <script>
 /* 정비보조 명단 (2026-11-12): 직원 명단(staff, 직종 '정비보조')을 관리자가 관리 → 저장할 때 근무자 이름 고르기 목록(sup_meta/roster)도 맞춤
    재직·입사 진행 = 이름 목록에 넣음, 퇴사 = 이름 목록에서 뺌. 최근 근무했는데 명단에 없는 이름은 눌러서 추가 */
@@ -1854,6 +1876,6 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
   } catch (e) {}
 })();
 </script>
-<script type="module" src="boot.js?v=2026.12.16-1"></script>
+<script type="module" src="boot.js?v=2026.12.17-1"></script>
 </body>
 </html>
