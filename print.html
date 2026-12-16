@@ -38,7 +38,7 @@ body{background:#5B6573;color:#16202C;font:15px/1.45 "Noto Sans KR","Apple SD Go
 <p class="tip" id="tip" hidden></p>
 <div id="print"></div>
 <script>if (/[?&]r=169\b/.test(location.search)) document.write('<style>@page{size:373.33mm 210mm;margin:0}@media print{html,body{width:373.33mm}#print img{width:373.33mm}}</style>');</script>
-<script src="act.js?v=2026.12.17-1"></script>
+<script src="act.js?v=2026.12.17-2"></script>
 <script>
 var P = null, D = null;
 var WIDE = /[?&]r=169\b/.test(location.search);   // 슬라이드용 16:9 (11/12): 높이는 A4 그대로(210mm), 너비만 373.3mm 로 넓혀 도면 칸을 가로로 넉넉히 — 글자·칸 높이는 A4 와 같음
@@ -66,7 +66,7 @@ function colOf(r){ var f = fl(r), l = Number(r) % 100;
   if (l === 12 && (f === 27 || f === 28)) return { c: 11, span: 1 };
   return { c: l <= 11 ? l - 1 : l, span: 1 };
 }
-function headOf(c){ if (isC()) { var z = (window.actExcl ? actExcl.zones : [])[c]; return z ? z.l : ''; } return c <= 10 ? (c + 1) + 'L' : c === 11 ? '' : c + 'L'; }
+function headOf(c){ if (isC()) { var z = (window.actExcl ? actExcl.zones : [])[c]; return z ? z.l : ''; } return c <= 10 ? (c + 1) + 'L' : c === 11 ? '12L' : c + 'L'; }   // 11번 칸 = 27·28층 12호(2712·2812) 자리 → 머리글 '12호 (27·28층)' (12/17)
 
 // ---------- 그리기 (rec 가 있으면 글자만 모음 → 글꼴을 미리 불러오기 위해)
 function paint(ctx, rec){
@@ -139,7 +139,9 @@ function paint(ctx, rec){
   function cx(c){ return X0 + LW + (c - c0) * PITCH + BND.filter(function(b){ return c >= b; }).length * G; }
   function ry(f){ return Y0 + HEAD + (f1 - f) * RH; }
   var MW = cx(c1) + PITCH - X0 + PW;   // 도면 너비 (처리율 칸 포함)
-  for (var c = c0; c <= c1; c++) { var hl = headOf(c); if (hl) T(CROP ? hl.replace('L', '호') : hl, cx(c) + PITCH / 2, Y0 + 3.4, 2.3 * Math.min(K, 1.3), 700, MUTED, 'center'); }
+  for (var c = c0; c <= c1; c++) { var hl = headOf(c); if (!hl) continue;
+    var ht = CROP ? hl.replace('L', '호') : hl; if (c === 11 && CROP && !isC()) ht += ' (27·28층)';
+    T(ht, cx(c) + PITCH / 2, Y0 + 3.4, 2.3 * Math.min(K, 1.3), 700, MUTED, 'center', PITCH - 0.6); }
   T('층', X0 + LW - 1.5, Y0 + 3.4, 2.3, 700, MUTED, 'right');
   T('처리율', X0 + MW, Y0 + 3.4, 2.3, 700, MUTED, 'right');
   for (var f = f1; f >= f0; f--) {
@@ -335,7 +337,7 @@ window.__actStart = function(p){
 </script>
 <script type="module">
 // 활동 문서와 객실 체크를 한 번 받아 앱과 같은 계산(act.js)으로 숫자를 만듦
-import * as store from './store.js?v=2026.12.17-1';
+import * as store from './store.js?v=2026.12.17-2';
 const id = new URLSearchParams(location.search).get('id') || '';
 const fail = m => window.__actStart({ err: m });
 let act = null, marks = null, started = false;
