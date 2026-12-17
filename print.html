@@ -38,7 +38,7 @@ body{background:#5B6573;color:#16202C;font:15px/1.45 "Noto Sans KR","Apple SD Go
 <p class="tip" id="tip" hidden></p>
 <div id="print"></div>
 <script>if (/[?&]r=169\b/.test(location.search)) document.write('<style>@page{size:373.33mm 210mm;margin:0}@media print{html,body{width:373.33mm}#print img{width:373.33mm}}</style>');</script>
-<script src="act.js?v=2026.12.17-2"></script>
+<script src="act.js?v=2026.12.17-3"></script>
 <script>
 var P = null, D = null;
 var WIDE = /[?&]r=169\b/.test(location.search);   // 슬라이드용 16:9 (11/12): 높이는 A4 그대로(210mm), 너비만 373.3mm 로 넓혀 도면 칸을 가로로 넉넉히 — 글자·칸 높이는 A4 와 같음
@@ -156,7 +156,7 @@ function paint(ctx, rec){
     if (f2 < f0 || f2 > f1) return;
     var qa = Math.max(q.c, c0), qb = Math.min(q.c + q.span - 1, c1); if (qa > qb) return;
     var x = cx(qa) + 0.3, w = cx(qb) + PITCH - cx(qa) - 0.6, y2 = ry(f2) + 0.4, h = RH - 0.8, L = 2.4 * K, my = y2 + h / 2 + 0.9 * K;
-    var m = marks[r], isx = !!ex[r], lab = isC() ? zl(r) : r + (r === '2901' ? '  PLT' : '');
+    var m = marks[r], isx = !!ex[r], lab = isC() ? zl(r) : r === '410' ? '4F 엘베홀' : r + (r === '2901' ? '  PLT' : '');
     if (isx) { box(x, y2, w, h, '#EEF1F4'); hatch(x, y2, w, h); box(x, y2, w, h, null, '#C3CAD3', 0.2, 0.6); T(lab, x + w / 2, my, L, 700, '#9AA4B0', 'center'); return; }
     if (!m) { box(x, y2, w, h, '#fff', '#AEB8C4', 0.22, 0.6); T(lab, x + w / 2, my, L, 700, '#3A4656', 'center'); return; }
     var tt = tg(m);
@@ -337,7 +337,7 @@ window.__actStart = function(p){
 </script>
 <script type="module">
 // 활동 문서와 객실 체크를 한 번 받아 앱과 같은 계산(act.js)으로 숫자를 만듦
-import * as store from './store.js?v=2026.12.17-2';
+import * as store from './store.js?v=2026.12.17-3';
 const id = new URLSearchParams(location.search).get('id') || '';
 const fail = m => window.__actStart({ err: m });
 let act = null, marks = null, started = false;
