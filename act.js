@@ -17,10 +17,14 @@
   //  → 4층(401~409)·29~31층(x07~x11)은 12호가 없어 2칸, 나머지 층 3칸 = 모두 80곳
   var CORR = []; for (var cf = 4; cf <= 31; cf++) ZONES.forEach(function (z) { var rn = z.n === 91 ? 8 : z.n === 93 ? 12 : 0; if (!rn || ROOMS.indexOf(String(cf * 100 + rn)) >= 0) CORR.push(String(cf * 100 + z.n)); });
   function kindOf(v) { return v === '복도' ? '복도' : '객실'; }
-  function unitsOf(k) { return kindOf(k) === '복도' ? CORR : ROOMS; }
+  // 객실 활동의 덤 칸 (12/17): 객실이 아니지만 체크할 곳. 410 = 4층 고객용 엘리베이터 홀 (4층은 401~409라 10호 자리가 빔).
+  //  기본은 대상 밖(제외) — 제외 글에 '+410' 이 있을 때만 대상 (도면에서 고르기로 넣으면 자동). 기존 활동은 그대로
+  var EXTRA = ['410'], EXTRA_L = { '410': ['엘베홀', '4층 고객용 엘베홀'] };
+  var ROOMS_X = ROOMS.concat(EXTRA);
+  function unitsOf(k) { return kindOf(k) === '복도' ? CORR : ROOMS_X; }
   function zoneOf(r) { var l = Number(r) % 100; return ZONES.filter(function (z) { return z.n === l; })[0] || null; }
   function label(r, k, full) {   // 복도 칸 이름 = 그 층 실제 객실 번호 (예: 1208호 앞 · 12F 고객용 엘베홀 · 1212호 앞)
-    if (kindOf(k) !== '복도') return String(r) + (full ? '호' : '');
+    if (kindOf(k) !== '복도') return EXTRA_L[String(r)] ? EXTRA_L[String(r)][full ? 1 : 0] : String(r) + (full ? '호' : '');
     var z = zoneOf(r), f = Math.floor(Number(r) / 100); if (!z) return String(r);
     return z.n === 92 ? (full ? f + 'F ' : '') + z.l : (f * 100 + (z.n === 91 ? 8 : 12)) + '호 앞';
   }
@@ -51,6 +55,7 @@
         U.forEach(function (r) { var v = f[3] === '층' ? Math.floor(Number(r) / 100) : Number(r) % 100; if (v >= lo && v <= hi) out[r] = 1; }); return; }
       var r = room(t, k); if (r) out[r] = 1;
     });
+    if (kindOf(k) !== '복도') { var ws = words(s); EXTRA.forEach(function (r) { out[r] = ws.indexOf('+' + r) < 0; }); }   // 덤 칸: '+410' 일 때만 대상
     return U.filter(function (r) { return out[r]; });
   }
   function items(v) {   // 활동 문서의 items → [{k:'1', n:'상판 노후', c:'빨강', hex}] (번호는 한 번 붙으면 바뀌지 않음)
@@ -66,7 +71,7 @@
     var out = {}; (Array.isArray(v) ? v : []).forEach(function (k) { k = String(k); if (ok[k]) out[k] = 1; });
     return Object.keys(out).sort();
   }
-  function badExcl(text, k) { return words(text).filter(function (t) { return !/^\d{1,2}(?:[-~]\d{1,2})?(층|호)$/.test(t) && !room(t, k); }); }
+  function badExcl(text, k) { return words(text).filter(function (t) { return !/^\d{1,2}(?:[-~]\d{1,2})?(층|호)$/.test(t) && !room(t, k) && !(kindOf(k) !== '복도' && EXTRA.indexOf(t.replace(/^\+/, '')) >= 0); }); }
 
   /**
    * env = { acts(): [{id, …문서}], marks(id): {객실: 문서}, isAdmin(token), workerOk(이름), saveAct(id, 문서), saveMark(id, 객실, 문서), printUrl(id) }
@@ -79,7 +84,7 @@
     return out.join(',');
   }
   function compact(list) {
-    var set = {}; (list || []).forEach(function (r) { r = room(r); if (r) set[r] = 1; });
+    var set = {}; (list || []).forEach(function (r) { r = room(r); if (r) set[r] = 1; });   // (덤 칸 410 도 room() 통과)
     var byLine = {}, byFloor = {}, cov = {};
     ROOMS.forEach(function (r) { var l = Number(r) % 100, f = Math.floor(Number(r) / 100); (byLine[l] = byLine[l] || []).push(r); (byFloor[f] = byFloor[f] || []).push(r); });
     var lines = Object.keys(byLine).map(Number).filter(function (l) { return byLine[l].every(function (r) { return set[r]; }); });
@@ -91,9 +96,10 @@
     if (lines.length) parts.push(ranges(lines) + '호');
     if (floors.length) parts.push(ranges(floors) + '층');
     if (rest.length) parts.push(rest.join(', '));
+    EXTRA.forEach(function (r) { if (!set[r]) parts.push('+' + r); });   // 덤 칸을 대상에 넣었으면 '+410'
     return parts.join(', ');
   }
-  G.actExcl = { rooms: ROOMS, corr: CORR, zones: ZONES, unitsOf: unitsOf, label: label, parse: function (t, k) { return excl(t, k); }, bad: function (t, k) { return badExcl(t, k); }, compact: compact };
+  G.actExcl = { rooms: ROOMS, roomsX: ROOMS_X, extra: EXTRA, corr: CORR, zones: ZONES, unitsOf: unitsOf, label: label, parse: function (t, k) { return excl(t, k); }, bad: function (t, k) { return badExcl(t, k); }, compact: compact };
 
   G.makeActServer = function (env) {
     function all() {
@@ -137,6 +143,7 @@
       var out = { id: a.id, kind: a.kind, name: a.name, color: a.color, hex: COLORS[a.color] || '#1FB59A', start: a.start, due: a.due, excl: a.excl, exclText: a.exclText, memo: a.memo, status: a.status, ended: a.ended || '', items: a.items || [], doneName: a.doneName || '', lockAt: a.lockAt || '', stats: stats(a, marks || {}) };
       if (admin) out.printUrl = env.printUrl(a.id);
       if (a.kind === '복도') { out.units = CORR; out.zones = ZONES; }
+      else if (EXTRA.some(function (r) { return (a.excl || []).indexOf(r) < 0; })) out.units = ROOMS_X;   // 덤 칸(4층 엘베홀)을 넣은 객실 활동만
       return out;
     }
     function find(id) { return all().filter(function (x) { return x.id === String(id); })[0]; }
@@ -255,7 +262,7 @@
       var a = find(id);
       if (!a) return { err: '활동을 찾지 못했어요. 앱에서 다시 열어 주세요.' };
       var marks = marksOf(a.id, a.items, a.kind), d = pub(a, marks, false);
-      d.marks = marks; d.rooms = unitsOf(a.kind); d.today = today();
+      d.marks = marks; d.rooms = unitsOf(a.kind).filter(function (r) { return EXTRA.indexOf(r) < 0 || (a.excl || []).indexOf(r) < 0; }); d.today = today();
       d.asOf = fmt(new Date(), 'yyyy.MM.dd HH:mm');
       d.endedDay = a.ended ? fmt(new Date(a.ended), 'yyyy-MM-dd') : '';
       return { d: d };
