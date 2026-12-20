@@ -265,7 +265,7 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
  .amode{flex-wrap:wrap}.amode>span{flex:1 1 100%;order:3}.amode button{white-space:nowrap;flex:0 0 auto}
 }
 </style>
-<link rel="stylesheet" href="aplus.css?v=2026.12.17-3">
+<link rel="stylesheet" href="aplus.css?v=2026.12.20-1">
 </head>
 <body>
 <header class="top">
@@ -277,11 +277,11 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
 <main id="main"><div class="notice"><strong>오늘 배정을 불러오고 있어요.</strong></div></main>
 <div id="sheet"></div>
 <script src="dlg.js?v=1"></script>
-<script src="server.js?v=2026.12.17-3"></script>
-<script src="act.js?v=2026.12.17-3"></script>
-<script src="autosup.js?v=2026.12.17-3"></script>
-<script src="autoreload.js?v=2026.12.17-3"></script>
-<script src="shim.js?v=2026.12.17-3"></script>
+<script src="server.js?v=2026.12.20-1"></script>
+<script src="act.js?v=2026.12.20-1"></script>
+<script src="autosup.js?v=2026.12.20-1"></script>
+<script src="autoreload.js?v=2026.12.20-1"></script>
+<script src="shim.js?v=2026.12.20-1"></script>
 <script>
 var plan = null, checks = {}, tab = null, dlg = null, busyChg = false, pver = 0;  // pver: 담당 변경 횟수. 변경 전에 출발한 응답의 담당 정보는 버림
 var openCards = {}, openSecs = {};
@@ -1767,9 +1767,9 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
 </script>
 
 <script>SupShim.post();</script>
-<script src="distcalc.js?v=2026.12.17-3"></script>
-<script src="dist.js?v=2026.12.17-3"></script>
-<script src="staff.js?v=2026.12.17-3"></script>
+<script src="distcalc.js?v=2026.12.20-1"></script>
+<script src="dist.js?v=2026.12.20-1"></script>
+<script src="staff.js?v=2026.12.20-1"></script>
 <script>
 /* 정비보조 명단 (2026-11-12): 직원 명단(staff, 직종 '정비보조')을 관리자가 관리 → 저장할 때 근무자 이름 고르기 목록(sup_meta/roster)도 맞춤
    재직·입사 진행 = 이름 목록에 넣음, 퇴사 = 이름 목록에서 뺌. 최근 근무했는데 명단에 없는 이름은 눌러서 추가 */
@@ -1810,8 +1810,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
     function open(){
       StaffBook.open({ jobs: JOBS, partTabs: true, title: '👥 정비보조 · 하우스맨 명단', gradeHint: '없으면 비워 두세요',
         api: { list: function(){ return Promise.all(JOBS.map(function(j){ return SupShim.staff.list(j); })).then(function(r){ var seen = {}; return [].concat.apply([], r).filter(function(p){ if (!p || seen[p.id] || JOBS.indexOf(p.job) < 0) return false; seen[p.id] = 1; return true; }); }).then(function(xs){ try { sync(xs, {}); } catch (e) {} return xs; }); } /* 12/5: 열 때도 한 번 맞춤 (입퇴사 앱에서 온 하우스맨도 바로) */, save: SupShim.staff.save, del: SupShim.staff.del, newId: SupShim.staff.newId },
-        extra: extra, onChange: sync,
-        errExtra: function(){ return '<p class="sb-tip">규칙 게시 전에는 예전 이름 목록 화면을 쓸 수 있어요.</p><button class="sb-go sb-2" style="width:100%;margin-top:8px" data-rsold="1">예전 이름 목록 열기</button>'; } });
+        extra: extra, onChange: sync });   // 12/20 소장님 「옛 흔적 정리」: 오류 때 「예전 이름 목록 열기」 단추 뺌 (규칙 v11 게시 전 예비 — 지금은 안 열림)
     }
     document.addEventListener('click', function(e){
       var t = e.target.closest && e.target.closest('[data-sbopen],[data-rsold]'); if (!t) return;
@@ -1877,6 +1876,6 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
   } catch (e) {}
 })();
 </script>
-<script type="module" src="boot.js?v=2026.12.17-3"></script>
+<script type="module" src="boot.js?v=2026.12.20-1"></script>
 </body>
 </html>
