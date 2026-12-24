@@ -64,7 +64,25 @@
       x = x || {}; var k = String(x.k || '').trim(), n = String(x.n || '').replace(/\s+/g, ' ').trim().slice(0, 12), c = ITEM_COLORS[x.c] ? x.c : '빨강';
       if (!/^[1-9]$/.test(k) || !n || seen[k]) return null; seen[k] = 1;
       return { k: k, n: n, c: c, hex: ITEM_COLORS[c] };
-    }).filter(Boolean).slice(0, ITEM_MAX);
+    }).filter(Boolean);
+  }
+  // 같은 뜻의 결과 이름 하나로 합치기 (2026-12-24 소장님: 「작업완료」 37실 · 「세척완료」 183실 → 「세척완료」)
+  //  ① 한 활동 안에 두 이름이 다 있으면 왼쪽 이름을 오른쪽 이름으로 봄 (하나만 있는 활동은 그대로) ② 이름이 같은 결과('완료' 이름 · 점검 항목)는 한 가지로 셈
+  //  저장된 체크(날짜 · 이름 · 번호)는 바꾸지 않고 읽을 때만 합침
+  var SAME = { '작업완료': '세척완료' };
+  function nkey(n) { return String(n || '').replace(/\s+/g, ''); }
+  function merge(doneRaw, raw) {   // → { done, items: 보이는 항목, alias: {숨긴 번호: '' = '완료' · '2' = 그 항목} }
+    var has = {}; [doneRaw].concat(raw.map(function (i) { return i.n; })).forEach(function (n) { if (n) has[nkey(n)] = n; });
+    function nm(n) { var to = SAME[nkey(n)]; return to && has[to] ? has[to] : n; }
+    var done = nm(doneRaw), first = {}, alias = {};
+    raw.forEach(function (i) { var k = nkey(i.n); if (nm(i.n) === i.n && !first[k]) first[k] = i.k; });   // 원래 그 이름인 항목이 대표
+    var out = raw.filter(function (i) {
+      var k = nkey(nm(i.n));
+      if (done && k === nkey(done)) { alias[i.k] = ''; return false; }
+      if (first[k] !== i.k) { alias[i.k] = first[k]; return false; }
+      return true;
+    });
+    return { done: done, items: out, alias: alias };
   }
   function tags(v, its) {   // 체크의 t → 활동에 있는 번호만, 번호 순
     var ok = {}; (its || []).forEach(function (i) { ok[i.k] = 1; });
@@ -105,17 +123,24 @@
     function all() {
       return env.acts().filter(function (d) { return String(d.id).indexOf('CHECK-') !== 0; }).map(function (d) {   // 규칙 점검용 시험 활동은 안 보임
         var st = ['진행', '끝남', '보관'].indexOf(d.status) >= 0 ? d.status : '진행';
-        var kd = kindOf(d.kind);
+        var kd = kindOf(d.kind), raw = items(d.items), dr = String(d.doneName || '').replace(/\s+/g, ' ').trim().slice(0, 10), mg = merge(dr, raw);
         return { id: d.id, made: iso(d.made), status: st, kind: kd, name: String(d.name || ''), color: String(d.color || ''), start: day(d.start), due: day(d.due),
-                 excl: excl(d.exclText, kd), exclText: String(d.exclText || ''), memo: String(d.memo || ''), ended: st === '끝남' ? iso(d.ended) : '', items: items(d.items), doneName: String(d.doneName || '').replace(/\s+/g, ' ').trim().slice(0, 10), lockAt: iso(d.lockAt) };
+                 excl: excl(d.exclText, kd), exclText: String(d.exclText || ''), memo: String(d.memo || ''), ended: st === '끝남' ? iso(d.ended) : '', items: mg.items, doneName: mg.done, alias: mg.alias, itemsRaw: raw, doneRaw: dr, lockAt: iso(d.lockAt) };
       }).filter(function (a) { return a.name; }).sort(function (a, b) { return (a.made < b.made ? -1 : a.made > b.made ? 1 : 0) || (a.id < b.id ? -1 : 1); });
     }
-    function marksOf(id, its, kd) {
-      var src = env.marks(id) || {}, out = {};
-      if (!its || !kd) { var a0 = find(id); its = its || (a0 ? a0.items : []); kd = kd || (a0 ? a0.kind : '객실'); }
+    function marksOf(a) {
+      var src = env.marks(a.id) || {}, out = {};
       Object.keys(src).forEach(function (k) {
-        var r = room(k, kd), x = src[k]; if (!r || !x) return;
-        if (x.s === '완료' || x.s === '이상') out[r] = { s: x.s, memo: String(x.m || ''), w: String(x.w || ''), at: iso(x.at), by: String(x.by || ''), t: x.s === '이상' ? tags(x.t, its) : [] };
+        var r = room(k, a.kind), x = src[k]; if (!r || !x) return;
+        if (x.s !== '완료' && x.s !== '이상') return;
+        var st = x.s, t = [];
+        if (st === '이상') {
+          var raw = tags(x.t, a.itemsRaw), dn = false;
+          raw.forEach(function (q) { var to = q in a.alias ? a.alias[q] : q; if (to === '') dn = true; else if (t.indexOf(to) < 0) t.push(to); });
+          t.sort();
+          if (dn && !t.length) st = '완료';   // '완료' 이름과 같은 항목만 골라 둔 체크 = 완료
+        }
+        out[r] = { s: st, memo: String(x.m || ''), w: String(x.w || ''), at: iso(x.at), by: String(x.by || ''), t: t };
       });
       return out;
     }
@@ -140,7 +165,7 @@
                floors: floors, workers: workers, workersToday: workersToday, days: days, items: byItem };
     }
     function pub(a, marks, admin) {
-      var out = { id: a.id, kind: a.kind, name: a.name, color: a.color, hex: COLORS[a.color] || '#1FB59A', start: a.start, due: a.due, excl: a.excl, exclText: a.exclText, memo: a.memo, status: a.status, ended: a.ended || '', items: a.items || [], doneName: a.doneName || '', lockAt: a.lockAt || '', stats: stats(a, marks || {}) };
+      var out = { id: a.id, kind: a.kind, name: a.name, color: a.color, hex: COLORS[a.color] || '#1FB59A', start: a.start, due: a.due, excl: a.excl, exclText: a.exclText, memo: a.memo, status: a.status, ended: a.ended || '', items: a.items || [], doneName: a.doneName || '', merged: Object.keys(a.alias || {}).length > 0, lockAt: a.lockAt || '', stats: stats(a, marks || {}) };
       if (admin) out.printUrl = env.printUrl(a.id);
       if (a.kind === '복도') { out.units = CORR; out.zones = ZONES; }
       else if (EXTRA.some(function (r) { return (a.excl || []).indexOf(r) < 0; })) out.units = ROOMS_X;   // 덤 칸(4층 엘베홀)을 넣은 객실 활동만
@@ -150,7 +175,7 @@
     function needAdmin(token) { if (!env.isAdmin(token)) throw new Error('관리자 비밀번호가 필요해요. 관리자 모드로 다시 들어와 주세요.'); }
     function docOf(a, patch) {   // 활동 문서 전체 (수정할 때도 통째로 다시 씀)
       var d = { kind: a.kind, name: a.name, color: a.color, start: a.start, due: a.due || '', exclText: a.exclText || '', memo: a.memo || '', status: a.status, made: a.made ? new Date(a.made) : new Date(), ended: a.ended ? new Date(a.ended) : null,
-                items: (a.items || []).map(function (i) { return { k: i.k, n: i.n, c: i.c }; }), doneName: a.doneName || '', lockAt: a.lockAt ? new Date(a.lockAt) : null };
+                items: (a.itemsRaw || []).map(function (i) { return { k: i.k, n: i.n, c: i.c }; }), doneName: a.doneRaw || '', lockAt: a.lockAt ? new Date(a.lockAt) : null };
       Object.keys(patch || {}).forEach(function (k) { d[k] = patch[k]; });
       return d;
     }
@@ -159,13 +184,13 @@
       var admin = env.isAdmin(token);
       var list = all().filter(function (a) { return admin ? a.status !== '보관' : a.status === '진행'; });
       var arch = admin ? all().filter(function (a) { return a.status === '보관'; }).length : 0;
-      return { archived: arch, today: today(), admin: admin, rooms: ROOMS, colors: COLORS, itemColors: ITEM_COLORS, itemMax: ITEM_MAX, acts: list.map(function (a) { return pub(a, marksOf(a.id, a.items, a.kind), admin); }) };
+      return { archived: arch, today: today(), admin: admin, rooms: ROOMS, colors: COLORS, itemColors: ITEM_COLORS, itemMax: ITEM_MAX, acts: list.map(function (a) { return pub(a, marksOf(a), admin); }) };
     }
     function actGet(id, token) {
       var admin = env.isAdmin(token), a = find(id);
       if (!a || (a.status === '보관' && !admin)) throw new Error('활동을 찾지 못했어요. 새로고침해 주세요.');
       if (a.status !== '진행' && !admin) throw new Error('끝난 활동이에요.');
-      var marks = marksOf(a.id, a.items, a.kind), out = pub(a, marks, admin);
+      var marks = marksOf(a), out = pub(a, marks, admin);
       out.marks = marks; out.today = today();
       return out;
     }
@@ -179,7 +204,7 @@
       if (['완료', '이상', '취소'].indexOf(state) < 0) throw new Error('체크 방법을 확인해 주세요.');
       var nm = admin ? '관리자' : clean(worker);
       if (!admin && (!nm || nm === '관리자' || !env.workerOk(nm))) throw new Error('NOTMINE:' + nm + ' 님은 정비보조 명단에 없어서 저장하지 않았어요.');
-      var cur = marksOf(a.id, a.items, a.kind)[r];
+      var cur = marksOf(a)[r];
       // 지난 날짜에 체크된 객실은 근무자가 못 바꿈 (2026-11-08 — 오늘 근무자의 잘못 누름으로 어제 기록이 지워지는 것 막기). 관리자는 됨. 규칙 v9 도 같은 검사
       if (!admin && cur && cur.at && fmt(new Date(cur.at), 'yyyy-MM-dd') < today()) throw new Error('LOCK:' + L + ' ' + Number(fmt(new Date(cur.at), 'MM')) + '/' + Number(fmt(new Date(cur.at), 'dd')) + '에 체크된 칸이라 바꿀 수 없어요. 고칠 게 있으면 관리자에게 말씀해 주세요.');
       // 관리자가 '지금까지 체크 잠그기'를 누른 뒤에는 그 전에 체크된 객실도 근무자가 못 바꿈 (11/8, 규칙 v10 도 같은 검사). 빈 칸은 계속 체크 가능
@@ -216,12 +241,18 @@
       if (its.length > ITEM_MAX) throw new Error('점검 항목은 ' + ITEM_MAX + '개까지예요.');
       its.forEach(function (i) { if (i.k) { if (used[i.k]) i.k = ''; else used[i.k] = 1; } });
       var list = all(), raw = env.acts(), id = String(x.id || ''), a;
-      if (id) { var old = list.filter(function (q) { return q.id === id; })[0]; (old ? old.items : []).forEach(function (i) { used[i.k] = 1; }); }   // 지운 항목 번호는 다시 안 씀 (예전 체크와 섞이지 않게)
+      if (id) { var old = list.filter(function (q) { return q.id === id; })[0]; (old ? old.itemsRaw : []).forEach(function (i) { used[i.k] = 1; }); }   // 지운 항목 번호는 다시 안 씀 (예전 체크와 섞이지 않게)
       its.forEach(function (i) { if (!i.k) { for (var n2 = 1; n2 <= 9; n2++) if (!used[String(n2)]) { i.k = String(n2); used[i.k] = 1; break; } } });
       if (its.some(function (i) { return !i.k; })) throw new Error('항목을 너무 여러 번 바꿨어요. 새 활동으로 만들어 주세요.');
       if (id) {
         a = list.filter(function (q) { return q.id === id; })[0];
         if (!a) throw new Error('활동을 찾지 못했어요.');
+        a.itemsRaw.forEach(function (i) {   // 합쳐서 숨긴 항목은 수정 화면에 안 보임 → 대표 이름을 따라 이름만 맞춰 남김 (그 번호로 체크된 객실이 살아 있게)
+          if (!(i.k in a.alias) || its.some(function (q) { return q.k === i.k; })) return;
+          var to = a.alias[i.k], rep = to ? its.filter(function (q) { return q.k === to; })[0] : null;
+          if (to && !rep) return;   // 대표 항목을 지우면 같이 지움
+          its.push({ k: i.k, n: to ? rep.n : doneName || a.doneName, c: i.c });
+        });
         env.saveAct(id, docOf(a, { kind: a.kind, name: name, color: color, start: start, due: due, exclText: exclText, memo: memo, items: its, doneName: doneName }));
       } else {
         if (list.some(function (q) { return q.status === '진행' && q.name === name; })) throw new Error("'" + name + "' 활동이 이미 진행 중이에요.");
@@ -236,7 +267,7 @@
     function actArchived(token) {
       needAdmin(token);
       return { today: today(), acts: all().filter(function (a) { return a.status === '보관'; }).reverse().map(function (a) {
-        var o = pub(a, marksOf(a.id, a.items, a.kind), true), raw = env.marks(a.id) || {};
+        var o = pub(a, marksOf(a), true), raw = env.marks(a.id) || {};
         o.docs = Object.keys(raw).length; o.ready = env.marksReady ? env.marksReady(a.id) : true; return o;
       }) };
     }
@@ -261,7 +292,7 @@
     function printData(id) {
       var a = find(id);
       if (!a) return { err: '활동을 찾지 못했어요. 앱에서 다시 열어 주세요.' };
-      var marks = marksOf(a.id, a.items, a.kind), d = pub(a, marks, false);
+      var marks = marksOf(a), d = pub(a, marks, false);
       d.marks = marks; d.rooms = unitsOf(a.kind).filter(function (r) { return EXTRA.indexOf(r) < 0 || (a.excl || []).indexOf(r) < 0; }); d.today = today();
       d.asOf = fmt(new Date(), 'yyyy.MM.dd HH:mm');
       d.endedDay = a.ended ? fmt(new Date(a.ended), 'yyyy-MM-dd') : '';
