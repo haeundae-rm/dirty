@@ -84,6 +84,16 @@
     });
     return { done: done, items: out, alias: alias };
   }
+  // 활동 색과 이름이 같은 색을 고른 항목은 '완료'와 구별이 안 됨 → 안 쓰는 다른 색으로 보여 줌 (12/24 소장님: 세척 완료 · 코팅 벗겨짐이 둘 다 주황)
+  var SPARE = ['빨강', '파랑', '보라', '검정', '갈색', '주황'];
+  function recolor(its, color) {
+    return its.map(function (i) {
+      if (i.c !== color) return i;
+      var c = SPARE.filter(function (q) { return q !== color && !its.some(function (o) { return o.c === q; }); })[0] || i.c;
+      its = its.map(function (o) { return o === i ? { k: i.k, n: i.n, c: c, hex: ITEM_COLORS[c] } : o; });
+      return { k: i.k, n: i.n, c: c, hex: ITEM_COLORS[c] };
+    });
+  }
   function tags(v, its) {   // 체크의 t → 활동에 있는 번호만, 번호 순
     var ok = {}; (its || []).forEach(function (i) { ok[i.k] = 1; });
     var out = {}; (Array.isArray(v) ? v : []).forEach(function (k) { k = String(k); if (ok[k]) out[k] = 1; });
@@ -125,7 +135,7 @@
         var st = ['진행', '끝남', '보관'].indexOf(d.status) >= 0 ? d.status : '진행';
         var kd = kindOf(d.kind), raw = items(d.items), dr = String(d.doneName || '').replace(/\s+/g, ' ').trim().slice(0, 10), mg = merge(dr, raw);
         return { id: d.id, made: iso(d.made), status: st, kind: kd, name: String(d.name || ''), color: String(d.color || ''), start: day(d.start), due: day(d.due),
-                 excl: excl(d.exclText, kd), exclText: String(d.exclText || ''), memo: String(d.memo || ''), ended: st === '끝남' ? iso(d.ended) : '', items: mg.items, doneName: mg.done, alias: mg.alias, itemsRaw: raw, doneRaw: dr, lockAt: iso(d.lockAt) };
+                 excl: excl(d.exclText, kd), exclText: String(d.exclText || ''), memo: String(d.memo || ''), ended: st === '끝남' ? iso(d.ended) : '', items: recolor(mg.items, String(d.color || '')), doneName: mg.done, alias: mg.alias, itemsRaw: raw, doneRaw: dr, lockAt: iso(d.lockAt) };
       }).filter(function (a) { return a.name; }).sort(function (a, b) { return (a.made < b.made ? -1 : a.made > b.made ? 1 : 0) || (a.id < b.id ? -1 : 1); });
     }
     function marksOf(a) {
@@ -133,20 +143,21 @@
       Object.keys(src).forEach(function (k) {
         var r = room(k, a.kind), x = src[k]; if (!r || !x) return;
         if (x.s !== '완료' && x.s !== '이상') return;
-        var st = x.s, t = [];
+        var st = x.s, t = [], both = false;
         if (st === '이상') {
           var raw = tags(x.t, a.itemsRaw), dn = false;
           raw.forEach(function (q) { var to = q in a.alias ? a.alias[q] : q; if (to === '') dn = true; else if (t.indexOf(to) < 0) t.push(to); });
           t.sort();
+          both = dn && t.length > 0;   // '완료' 이름과 다른 항목을 같이 고른 체크 (예: 세척 완료 + 코팅 벗겨짐) — 두 쪽 다 셈
           if (dn && !t.length) st = '완료';   // '완료' 이름과 같은 항목만 골라 둔 체크 = 완료
         }
-        out[r] = { s: st, memo: String(x.m || ''), w: String(x.w || ''), at: iso(x.at), by: String(x.by || ''), t: t };
+        out[r] = { s: st, memo: String(x.m || ''), w: String(x.w || ''), at: iso(x.at), by: String(x.by || ''), t: t, dn: both };
       });
       return out;
     }
     function stats(a, marks) {
       var ex = {}; (a.excl || []).forEach(function (r) { ex[r] = 1; });
-      var done = 0, issue = 0, td = 0, t0 = today(), floors = {}, workers = {}, workersToday = {}, days = {}, byItem = {};
+      var done = 0, both = 0, issue = 0, td = 0, t0 = today(), floors = {}, workers = {}, workersToday = {}, days = {}, byItem = {};
       (a.items || []).forEach(function (i) { byItem[i.k] = 0; });
       var target = unitsOf(a.kind).filter(function (r) { return !ex[r]; });
       target.forEach(function (r) {
@@ -154,23 +165,24 @@
         fo.t++;
         var m = marks[r]; if (!m) return;
         fo.d++;
-        if (m.s === '이상') { issue++; fo.i++; (m.t || []).forEach(function (k) { if (k in byItem) byItem[k]++; }); } else done++;
+        if (m.s === '이상') { issue++; fo.i++; if (m.dn) both++; (m.t || []).forEach(function (k) { if (k in byItem) byItem[k]++; }); } else done++;
         var d = m.at ? fmt(new Date(m.at), 'yyyy-MM-dd') : '';
         if (d) days[d] = (days[d] || 0) + 1;
         if (d === t0) td++;
         if (m.w) { workers[m.w] = (workers[m.w] || 0) + 1; if (d === t0) workersToday[m.w] = (workersToday[m.w] || 0) + 1; }
       });
       var n = target.length, proc = done + issue;
-      return { target: n, done: done, issue: issue, proc: proc, left: n - proc, pct: n ? Math.round(proc / n * 1000) / 10 : 0, today: td,
+      return { target: n, done: done, doneAll: done + both, issue: issue, proc: proc, left: n - proc, pct: n ? Math.round(proc / n * 1000) / 10 : 0, today: td,
                floors: floors, workers: workers, workersToday: workersToday, days: days, items: byItem };
     }
     function pub(a, marks, admin) {
-      var out = { id: a.id, kind: a.kind, name: a.name, color: a.color, hex: COLORS[a.color] || '#1FB59A', start: a.start, due: a.due, excl: a.excl, exclText: a.exclText, memo: a.memo, status: a.status, ended: a.ended || '', items: a.items || [], doneName: a.doneName || '', merged: Object.keys(a.alias || {}).length > 0, lockAt: a.lockAt || '', stats: stats(a, marks || {}) };
+      var out = { id: a.id, kind: a.kind, name: a.name, color: a.color, hex: COLORS[a.color] || '#1FB59A', start: a.start, due: a.due, excl: a.excl, exclText: a.exclText, memo: a.memo, status: a.status, ended: a.ended || '', items: a.items || [], doneName: a.doneName || '', merged: Object.keys(a.alias || {}).length > 0, doneK: doneK(a), lockAt: a.lockAt || '', stats: stats(a, marks || {}) };
       if (admin) out.printUrl = env.printUrl(a.id);
       if (a.kind === '복도') { out.units = CORR; out.zones = ZONES; }
       else if (EXTRA.some(function (r) { return (a.excl || []).indexOf(r) < 0; })) out.units = ROOMS_X;   // 덤 칸(4층 엘베홀)을 넣은 객실 활동만
       return out;
     }
+    function doneK(a) { return Object.keys(a.alias || {}).filter(function (k) { return a.alias[k] === ''; })[0] || ''; }   // '완료' 이름과 같은 항목 번호 (다른 항목과 같이 고를 때 씀)
     function find(id) { return all().filter(function (x) { return x.id === String(id); })[0]; }
     function needAdmin(token) { if (!env.isAdmin(token)) throw new Error('관리자 비밀번호가 필요해요. 관리자 모드로 다시 들어와 주세요.'); }
     function docOf(a, patch) {   // 활동 문서 전체 (수정할 때도 통째로 다시 씀)
@@ -209,10 +221,10 @@
       if (!admin && cur && cur.at && fmt(new Date(cur.at), 'yyyy-MM-dd') < today()) throw new Error('LOCK:' + L + ' ' + Number(fmt(new Date(cur.at), 'MM')) + '/' + Number(fmt(new Date(cur.at), 'dd')) + '에 체크된 칸이라 바꿀 수 없어요. 고칠 게 있으면 관리자에게 말씀해 주세요.');
       // 관리자가 '지금까지 체크 잠그기'를 누른 뒤에는 그 전에 체크된 객실도 근무자가 못 바꿈 (11/8, 규칙 v10 도 같은 검사). 빈 칸은 계속 체크 가능
       if (!admin && cur && cur.at && a.lockAt && new Date(cur.at).getTime() <= new Date(a.lockAt).getTime()) throw new Error('LOCK:' + L + ' 관리자가 잠근 기록이라 바꿀 수 없어요. 고칠 게 있으면 관리자에게 말씀해 주세요.');
-      var tt = state === '이상' ? tags(tg, a.items) : [];
+      var tt = state === '이상' ? tags(tg, a.items.concat(doneK(a) ? [{ k: doneK(a) }] : [])) : [];
       var mm = state === '이상' ? String(memo || '').replace(/\s+/g, ' ').trim().slice(0, 30) : '';
       if (state === '이상' && a.items.length && !tt.length && !mm) throw new Error('해당하는 항목을 하나 이상 골라 주세요.');
-      var same = state === '취소' ? !cur : cur && cur.s === state && cur.memo === mm && cur.t.join(',') === tt.join(',');
+      var same = state === '취소' ? !cur : cur && cur.s === state && cur.memo === mm && cur.t.concat(cur.dn ? [doneK(a)] : []).sort().join(',') === tt.join(',');
       if (!same) { var doc = { s: state, m: mm, w: nm, by: admin ? '관리자 대신' : '본인' }; if (tt.length) doc.t = tt; env.saveMark(a.id, r, doc); }
       return actGet(a.id, token);
     }

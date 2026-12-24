@@ -38,7 +38,7 @@ body{background:#5B6573;color:#16202C;font:15px/1.45 "Noto Sans KR","Apple SD Go
 <p class="tip" id="tip" hidden></p>
 <div id="print"></div>
 <script>if (/[?&]r=169\b/.test(location.search)) document.write('<style>@page{size:373.33mm 210mm;margin:0}@media print{html,body{width:373.33mm}#print img{width:373.33mm}}</style>');</script>
-<script src="act.js?v=2026.12.24-1"></script>
+<script src="act.js?v=2026.12.24-2"></script>
 <script>
 var P = null, D = null;
 var WIDE = /[?&]r=169\b/.test(location.search);   // 슬라이드용 16:9 (11/12): 높이는 A4 그대로(210mm), 너비만 373.3mm 로 넓혀 도면 칸을 가로로 넉넉히 — 글자·칸 높이는 A4 와 같음
@@ -163,8 +163,8 @@ function paint(ctx, rec){
     if (tt.length) {
       var sw2 = w / tt.length; box(x, y2, w, h, '#fff', null, 0, 0.6); tt.forEach(function(k, j){ box(x + j * sw2, y2, sw2, h, IH[k].hex + '40', null, 0, 0); });   // 바탕 = 결과 색(연하게, 여러 개면 나눠 칠함)
       box(x, y2, w, h, null, IH[tt[0]].hex, 0.5, 0.6); T(lab, x + w / 2, y2 + 1.95 * K, 2.0 * K, 900, INK, 'center');
-      var cr = 0.95 * K, gap = Math.min(2.1 * K, (w - 1) / tt.length), sx0 = x + w / 2 - gap * (tt.length - 1) / 2;
-      tt.forEach(function(k, j){ circ(sx0 + j * gap, y2 + h - 1.35 * K, cr, IH[k].hex, k, 1.5 * K); });
+      var ds = (m.dn ? [''] : []).concat(tt), cr = 0.95 * K, gap = Math.min(2.1 * K, (w - 1) / ds.length), sx0 = x + w / 2 - gap * (ds.length - 1) / 2;
+      ds.forEach(function(k, j){ circ(sx0 + j * gap, y2 + h - 1.35 * K, cr, k ? IH[k].hex : a.hex, k || '✓', 1.5 * K); });   // ✓ = '완료'도 같이 된 객실
       return;
     }
     if (m.s === '이상') {
@@ -181,7 +181,7 @@ function paint(ctx, rec){
   T(st.pct + '%', RX + 4, 54.2, 13.5, 900, NAVY);
   T('처리 ' + st.proc + ' / ' + st.target + UW(), RX + RWd - 4, 40.2, 3.4, 900, INK, 'right');
   T('오늘 +' + st.today + UW(), RX + RWd - 4, 46, 3.0, 700, st.today ? '#1B5E20' : MUTED, 'right');
-  T(IT.length ? '(이상 없음 + 항목 있음) ÷ 대상' : '(완료 + 이상) ÷ 대상', RX + RWd - 4, 51.4, 2.5, 400, MUTED, 'right');
+  T(st.doneAll > st.done ? '처리한 ' + (isC() ? '칸' : '객실') + ' ÷ 대상 · 항목은 겹칠 수 있음' : IT.length ? '(이상 없음 + 항목 있음) ÷ 대상' : '(완료 + 이상) ÷ 대상', RX + RWd - 4, 51.4, 2.5, 400, MUTED, 'right');
   var gx = RX + 4, gw = RWd - 8;
   box(gx, 56.6, gw, 4, '#DCE2E9', null, 0, 2);
   if (!rec && st.target) {
@@ -190,7 +190,7 @@ function paint(ctx, rec){
     ctx.fillStyle = RED; ctx.fillRect(p(gx + gw * st.done / st.target), p(56.6), p(gw * st.issue / st.target), p(4));
     ctx.restore();
   }
-  var tiles = [['대상', st.target, INK], [a.doneName || (IT.length ? '이상 없음' : '완료'), st.done, a.hex], [IT.length ? '항목 있음' : '이상', st.issue, st.issue ? RED : INK], ['미완료', st.left, st.left ? INK : '#1B5E20']];
+  var tiles = [['대상', st.target, INK], [a.doneName || (IT.length ? '이상 없음' : '완료'), st.doneAll, a.hex], [IT.length ? '항목 있음' : '이상', st.issue, st.issue ? RED : INK], ['미완료', st.left, st.left ? INK : '#1B5E20']];
   var tw = (gw - 3 * 2) / 4;
   tiles.forEach(function(t, i){ var x = gx + i * (tw + 2); box(x, 63, tw, 11, '#fff', '#DCE2E9', 0.2, 1.2); T(t[0], x + tw / 2, 66.7, 2.5, 700, MUTED, 'center'); T(t[1], x + tw / 2, 72.3, 4.4, 900, t[2], 'center'); });
 
@@ -337,7 +337,7 @@ window.__actStart = function(p){
 </script>
 <script type="module">
 // 활동 문서와 객실 체크를 한 번 받아 앱과 같은 계산(act.js)으로 숫자를 만듦
-import * as store from './store.js?v=2026.12.24-1';
+import * as store from './store.js?v=2026.12.24-2';
 const id = new URLSearchParams(location.search).get('id') || '';
 const fail = m => window.__actStart({ err: m });
 let act = null, marks = null, started = false;

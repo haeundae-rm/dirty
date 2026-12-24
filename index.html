@@ -265,7 +265,7 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
  .amode{flex-wrap:wrap}.amode>span{flex:1 1 100%;order:3}.amode button{white-space:nowrap;flex:0 0 auto}
 }
 </style>
-<link rel="stylesheet" href="aplus.css?v=2026.12.24-1">
+<link rel="stylesheet" href="aplus.css?v=2026.12.24-2">
 </head>
 <body>
 <header class="top">
@@ -277,11 +277,11 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
 <main id="main"><div class="notice"><strong>오늘 배정을 불러오고 있어요.</strong></div></main>
 <div id="sheet"></div>
 <script src="dlg.js?v=1"></script>
-<script src="server.js?v=2026.12.24-1"></script>
-<script src="act.js?v=2026.12.24-1"></script>
-<script src="autosup.js?v=2026.12.24-1"></script>
-<script src="autoreload.js?v=2026.12.24-1"></script>
-<script src="shim.js?v=2026.12.24-1"></script>
+<script src="server.js?v=2026.12.24-2"></script>
+<script src="act.js?v=2026.12.24-2"></script>
+<script src="autosup.js?v=2026.12.24-2"></script>
+<script src="autoreload.js?v=2026.12.24-2"></script>
+<script src="shim.js?v=2026.12.24-2"></script>
 <script>
 var plan = null, checks = {}, tab = null, dlg = null, busyChg = false, pver = 0;  // pver: 담당 변경 횟수. 변경 전에 출발한 응답의 담당 정보는 버림
 var openCards = {}, openSecs = {};
@@ -1280,21 +1280,23 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
     function zoomed(){ return !ac.full && view().crop; }
     function floors(){ var v = view(); return allFloors().filter(function(f){ return !zoomed() || (f >= v.f0 && f <= v.f1); }); }
     function roomsOf(f){ var v = view(), z = zoomed(); return U().filter(function(r){ var l = Number(r) % 100; return Math.floor(Number(r) / 100) === f && (!z || (l >= v.l0 && l <= v.l1)); }); }
-    function markOf(r){ var p = ac.pend[r]; if (p) return p.s === '취소' ? null : p; return ac.cur && ac.cur.marks[r] || null; }
+    function markOf(r){ var p = ac.pend[r], dk = ac.cur && ac.cur.doneK;
+      if (p && dk && p.s === '이상' && (p.t || []).indexOf(dk) >= 0) { var o = p.t.filter(function(k){ return k !== dk; }); return { s: o.length ? '이상' : '완료', memo: p.memo, w: p.w, t: o, dn: o.length > 0 }; }   // 저장 중에도 '완료' + 다른 항목을 같이
+      if (p) return p.s === '취소' ? null : p; return ac.cur && ac.cur.marks[r] || null; }
     function isEx(r){ return ac.cur && ac.cur.excl.indexOf(r) >= 0; }
     function firstOpenFloor(){ var fs = floors(); for (var i = 0; i < fs.length; i++) if (roomsOf(fs[i]).some(function(r){ return !isEx(r) && !markOf(r); })) return fs[i]; return fs[0]; }
     function stats(){   // 서버 숫자 + 아직 저장 중인 체크까지 반영
-      var t = 0, d = 0, is = 0, bi = {};
+      var t = 0, d = 0, is = 0, bo = 0, bi = {};
       its().forEach(function(i){ bi[i.k] = 0; });
-      U().forEach(function(r){ if (isEx(r)) return; t++; var m = markOf(r); if (m) { if (m.s === '이상') { is++; (m.t || []).forEach(function(k){ if (k in bi) bi[k]++; }); } else d++; } });
-      return { target: t, done: d, issue: is, proc: d + is, pct: t ? Math.round((d + is) / t * 1000) / 10 : 0, items: bi };
+      U().forEach(function(r){ if (isEx(r)) return; t++; var m = markOf(r); if (m) { if (m.s === '이상') { is++; if (m.dn) bo++; (m.t || []).forEach(function(k){ if (k in bi) bi[k]++; }); } else d++; } });
+      return { target: t, done: d, doneAll: d + bo, issue: is, proc: d + is, pct: t ? Math.round((d + is) / t * 1000) / 10 : 0, items: bi };
     }
     // ---------- 점검 항목 · 잠금 (2026-11-08)
     function its(){ return (ac && ac.cur && ac.cur.items) || []; }
     function doneOf(a){ return (a && a.doneName) || ((a && a.items && a.items.length) ? '이상 없음' : '완료'); }   // 활동마다 '완료' 이름 (예: 정비 완료)
     function itemOf(k){ return its().filter(function(i){ return i.k === k; })[0]; }
     function tagsOf(m){ return m && m.s === '이상' ? (m.t || []).filter(function(k){ return itemOf(k); }) : []; }
-    function dots(t){ return '<span class="ac-dots">'+t.map(function(k){ var i = itemOf(k); return '<b style="background:'+i.hex+'">'+esc(k)+'</b>'; }).join('')+'</span>'; }
+    function dots(t, dn){ return '<span class="ac-dots">'+(dn ? '<b style="background:'+ac.cur.hex+'" title="'+esc(doneOf(ac.cur))+'">✓</b>' : '')+t.map(function(k){ var i = itemOf(k); return '<b style="background:'+i.hex+'">'+esc(k)+'</b>'; }).join('')+'</span>'; }
     function tint(t){   // 칸 바탕 = 결과 색(연하게). 여러 개면 칸을 나눠 칠함
       var cs = t.map(function(k){ return 'color-mix(in srgb,'+itemOf(k).hex+' 24%,var(--surface))'; });
       return cs.length === 1 ? cs[0] : 'linear-gradient(90deg,'+cs.map(function(c, j){ return c+' '+(j / cs.length * 100)+'% '+((j + 1) / cs.length * 100)+'%'; }).join(',')+')';
@@ -1349,7 +1351,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
       h += L.map(function(a){
         var s = a.stats, ask = ac.askId === a.id ? ac.askKind : '';
         return '<div class="ac-item"><div class="t"><span class="ac-dot" style="background:'+a.hex+'"></span>'+esc(a.name)+(a.status === '진행' ? '<span class="ac-badge live">진행 중</span>' : '<span class="ac-badge">'+esc(a.status)+'</span>')+'</div>'+
-          '<div class="m">'+(a.kind === '복도' ? '🚪 복도 구역 · ' : '')+'처리 '+s.proc+' / '+s.target+uw(a)+' ('+s.pct+'%)'+(s.issue ? ' · <b style="color:#C62828">이상 '+s.issue+'</b>' : '')+(s.today ? ' · 오늘 '+s.today+uw(a) : '')+(a.due ? ' · 목표 '+md(a.due) : '')+'</div>'+bar(s, a.hex)+legend(a.items, s.items, a.hex, s.done, doneOf(a), a.merged)+
+          '<div class="m">'+(a.kind === '복도' ? '🚪 복도 구역 · ' : '')+'처리 '+s.proc+' / '+s.target+uw(a)+' ('+s.pct+'%)'+(s.issue ? ' · <b style="color:#C62828">이상 '+s.issue+'</b>' : '')+(s.today ? ' · 오늘 '+s.today+uw(a) : '')+(a.due ? ' · 목표 '+md(a.due) : '')+'</div>'+bar(s, a.hex)+legend(a.items, s.items, a.hex, s.doneAll, doneOf(a), a.merged)+
           (a.memo ? '<div class="m">'+esc(a.memo)+'</div>' : '')+
           '<div class="acts2"><button class="go" data-ac="act" data-id="'+esc(a.id)+'">'+(adminTok ? '도면 열기' : '체크하러 가기')+'</button>'+printLink(a, false)+
           (adminTok ? '<button data-ac="edit" data-id="'+esc(a.id)+'">수정</button>'+
@@ -1407,7 +1409,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
       var a = ac.cur; if (!a) return '<div class="ac-card">'+(ac.err ? '<p class="ac-err">'+esc(ac.err)+'</p>' : '도면 불러오는 중…')+'</div>';
       var s = stats(), hex = a.hex, fs = floors(), f = ac.floor, h = '';
       h += '<div class="ac-card" style="--ac:'+hex+'"><h3><span class="ac-dot" style="background:'+hex+'"></span>'+esc(a.name)+'</h3>'+
-        '<div class="ac-sum">처리 <b>'+s.proc+'</b> / '+s.target+uw(a)+' · <b>'+s.pct+'%</b>'+(s.issue ? ' · <span style="color:#C62828">'+(its().length ? '항목 있음 ' : '이상 ')+s.issue+'</span>' : '')+'</div>'+bar(s, hex)+legend(its(), s.items, hex, s.done, doneOf(a), a.merged)+
+        '<div class="ac-sum">처리 <b>'+s.proc+'</b> / '+s.target+uw(a)+' · <b>'+s.pct+'%</b>'+(s.issue ? ' · <span style="color:#C62828">'+(its().length ? '항목 있음 ' : '이상 ')+s.issue+'</span>' : '')+'</div>'+bar(s, hex)+legend(its(), s.items, hex, s.doneAll, doneOf(a), a.merged)+
         (a.due ? '<p class="ac-note">목표 '+md(a.due)+(a.memo ? ' · '+esc(a.memo) : '')+'</p>' : a.memo ? '<p class="ac-note">'+esc(a.memo)+'</p>' : '')+'</div>';
       h += printLink(a, true);
       h += lockCard(a);
@@ -1424,7 +1426,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
           if (r.charAt(0) === '-') return '<span class="ac-t x" style="visibility:hidden"></span>';   // 그 층에 없는 구역 (예: 4층 12호) — 자리만
           var m = markOf(r), x = isEx(r), tg = tagsOf(m), cls = x ? ' x' : m ? (m.s === '이상' ? (tg.length ? ' i k' : ' i') : ' d') : '', p = ac.pend[r] ? ' p' : '', lk = !x && locked(r, m) ? ' l' : '';
           var sub = x ? '대상 아님' : m ? (m.s === '이상' ? (tg.length ? '' : (m.memo || '이상')) : (m.w && m.w !== who() ? m.w : doneOf(ac.cur))) : '';
-          return '<button class="ac-t'+cls+p+lk+'" data-ac="room" data-r="'+esc(r)+'"'+(tg.length ? ' style="border-color:'+itemOf(tg[0]).hex+';background:'+tint(tg)+'"' : '')+(x ? ' disabled' : '')+'>'+esc(lab(r))+(tg.length ? dots(tg) : '')+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</button>';
+          return '<button class="ac-t'+cls+p+lk+'" data-ac="room" data-r="'+esc(r)+'"'+(tg.length ? ' style="border-color:'+itemOf(tg[0]).hex+';background:'+tint(tg)+'"' : '')+(x ? ' disabled' : '')+'>'+esc(lab(r))+(tg.length ? dots(tg, m.dn) : '')+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</button>';
         }).join('')+'</div></div>';
       // 전체 도면 (작게) — 줄을 누르면 그 층으로
       var V = view(), Z = zoomed(), L0 = isC() ? 91 : Z ? V.l0 : 1, L1 = isC() ? 93 : Z ? V.l1 : 17, gcol = ' style="grid-template-columns:repeat('+(L1 - L0 + 1)+',1fr)"';
@@ -1460,7 +1462,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
       if (its().length) {
         var sel = ac.ask.t || [];
         return '<div class="ac-pop"><div class="pn"><h3>'+esc(lab(r, true))+' · 해당하는 것 모두 누르기</h3>'+
-          '<div class="ac-ik">'+its().map(function(i){ var on = sel.indexOf(i.k) >= 0; return '<button data-ac="tg" data-v="'+esc(i.k)+'" aria-pressed="'+on+'" style="--ik:'+i.hex+'"><b class="ac-n" style="background:'+i.hex+'">'+esc(i.k)+'</b>'+esc(i.n)+'<span class="ck">✓</span></button>'; }).join('')+'</div>'+
+          '<div class="ac-ik">'+(ac.cur.doneK ? '<button data-ac="tg" data-v="'+esc(ac.cur.doneK)+'" aria-pressed="'+(sel.indexOf(ac.cur.doneK) >= 0)+'" style="--ik:'+ac.cur.hex+'"><b class="ac-n" style="background:'+ac.cur.hex+'">✓</b>'+esc(doneOf(ac.cur))+'<span class="ck">✓</span></button>' : '')+its().map(function(i){ var on = sel.indexOf(i.k) >= 0; return '<button data-ac="tg" data-v="'+esc(i.k)+'" aria-pressed="'+on+'" style="--ik:'+i.hex+'"><b class="ac-n" style="background:'+i.hex+'">'+esc(i.k)+'</b>'+esc(i.n)+'<span class="ck">✓</span></button>'; }).join('')+'</div>'+
           '<input class="ac-in" id="ac-memo" maxlength="30" placeholder="메모 (선택) 예: 의자 4개 중 1개" value="'+esc(memo || '')+'">'+
           (ac.ask.err ? '<p class="ac-err" style="margin:0">'+esc(ac.ask.err)+'</p>' : '')+
           '<button class="ac-big" style="background:#C62828" data-ac="issave">'+(sel.length ? sel.length+'개 저장' : '저장')+'</button>'+
@@ -1647,7 +1649,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
         if (!ac.cur || ac.cur.status !== '진행') return;
         var r = b.getAttribute('data-r'), m = markOf(r); ac.err = '';
         var lk = locked(r, m); if (lk) { ac.ask = { room: r, kind: 'lock', day: kday(m.at), why: lk }; try { buzz(60); } catch (e4) {} draw(); return; }
-        if (ac.mode === 'issue' || (m && m.s === '이상')) { ac.ask = { room: r, memo: m && m.s === '이상' ? m.memo : '', t: tagsOf(m) }; draw(); return; }
+        if (ac.mode === 'issue' || (m && m.s === '이상')) { ac.ask = { room: r, memo: m && m.s === '이상' ? m.memo : '', t: tagsOf(m).concat(m && ac.cur.doneK && (m.dn || (m.s === '완료' && ac.mode === 'issue')) ? [ac.cur.doneK] : []) }; draw(); return; }
         if (m && !adminTok && m.w && m.w !== who()) { ac.ask = { room: r, kind: 'other', w: m.w }; draw(); return; }   // 오늘 다른 분이 체크한 칸은 한 번 더 묻기
         mark(r, m ? '취소' : '완료', ''); return;
       }
@@ -1769,9 +1771,9 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
 </script>
 
 <script>SupShim.post();</script>
-<script src="distcalc.js?v=2026.12.24-1"></script>
-<script src="dist.js?v=2026.12.24-1"></script>
-<script src="staff.js?v=2026.12.24-1"></script>
+<script src="distcalc.js?v=2026.12.24-2"></script>
+<script src="dist.js?v=2026.12.24-2"></script>
+<script src="staff.js?v=2026.12.24-2"></script>
 <script>
 /* 정비보조 명단 (2026-11-12): 직원 명단(staff, 직종 '정비보조')을 관리자가 관리 → 저장할 때 근무자 이름 고르기 목록(sup_meta/roster)도 맞춤
    재직·입사 진행 = 이름 목록에 넣음, 퇴사 = 이름 목록에서 뺌. 최근 근무했는데 명단에 없는 이름은 눌러서 추가 */
@@ -1878,6 +1880,6 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
   } catch (e) {}
 })();
 </script>
-<script type="module" src="boot.js?v=2026.12.24-1"></script>
+<script type="module" src="boot.js?v=2026.12.24-2"></script>
 </body>
 </html>
