@@ -78,9 +78,12 @@ const txt = (page, sel) => page.locator(sel).first().innerText().catch(() => '')
     M1: [act('주방 수전 백화 제거', { doneName: '작업완료', items: [{ k: '1', n: '세척완료', c: '파랑' }] }), i => i < 37 ? mk('완료') : mk('이상', ['1'], i === 40 ? '물때 심함' : '', '김정비')],
     M2: [act('수전 거꾸로', { doneName: '세척 완료', items: [{ k: '1', n: '작업완료', c: '파랑' }] }), i => i < 37 ? mk('이상', ['1']) : mk('완료')],
     M3: [act('수전 항목 셋', { doneName: '', items: [{ k: '1', n: '작업완료', c: '빨강' }, { k: '2', n: '세척완료', c: '파랑' }, { k: '3', n: '교체 필요', c: '주황' }] }), i => i < 37 ? mk('이상', i < 5 ? ['1', '3'] : ['1']) : mk('이상', ['2'])],
+    // M5 = 실제 활동 모양 (12/24 화면): 완료 이름 '작업완료' + 세척 완료 · 수전 교체 · 코팅 벗겨짐(활동과 같은 주황, 세척 완료와 같이 고름) + 항목 없이 이상 4실
+    M5: [act('수전 실제 모양', { color: '주황', doneName: '작업완료', items: [{ k: '1', n: '세척 완료', c: '빨강' }, { k: '2', n: '수전 교체', c: '파랑' }, { k: '3', n: '코팅 벗겨짐', c: '주황' }] }),
+      i => i < 37 ? mk('완료') : i < 152 ? mk('이상', ['1']) : i < 220 ? mk('이상', ['1', '3']) : i < 388 ? mk('이상', ['2']) : mk('이상', null, '메모만')],
     M4: [act('다른 활동', { doneName: '작업완료', items: [{ k: '1', n: '부품 필요', c: '빨강' }] }), i => i < 37 ? mk('완료') : mk('이상', ['1'])]
   };
-  for (const id in SETS) { await db.serverWrite('acts/' + id, SETS[id][0]); for (let i = 0; i < 220; i++) await db.serverWrite('acts/' + id + '/marks/' + R[i], SETS[id][1](i)); }
+  for (const id in SETS) { await db.serverWrite('acts/' + id, SETS[id][0]); for (let i = 0; i < (id === 'M5' ? 392 : 220); i++) await db.serverWrite('acts/' + id + '/marks/' + R[i], SETS[id][1](i)); }
   const raw0 = JSON.stringify([...db.docs.entries()].filter(([p]) => /^acts\/M\d\/marks/.test(p)));
 
   const pM = await phone(browser, db, '관리자');
@@ -96,6 +99,10 @@ const txt = (page, sel) => page.locator(sel).first().innerText().catch(() => '')
   ok(/세척 완료 220/.test(c2) && !/작업완료/.test(c2), '반대로 되어 있어도 220');
   ok(/세척완료 220/.test(c3) && /교체 필요 5/.test(c3) && !/작업완료/.test(c3), '둘 다 항목이어도 220 · 다른 항목 5 그대로');
   ok(/작업완료 37/.test(c4) && /부품 필요 183/.test(c4), '작업완료만 있는 다른 활동은 그대로');
+  const c5 = await card('M5');
+  ok(/처리 392 \/ 417실/.test(c5) && /이상 240/.test(c5) && /세척 완료 220/.test(c5) && /수전 교체 168/.test(c5) && /코팅 벗겨짐 68/.test(c5), '세척 완료 + 코팅 벗겨짐 같이 고른 68실도 세척 완료에 셈 → 220 · 168 · 68 · 처리 392');
+  const cols = await pM.locator('.ac-item', { has: pM.locator('[data-ac="edit"][data-id="M5"]') }).locator('.ac-legend .ac-dot, .ac-legend .ac-n').evaluateAll(e => e.map(x => getComputedStyle(x).backgroundColor));
+  ok(cols.length === 3 && new Set(cols).size === 3, '세 가지 색이 모두 다름 ' + cols.join(' '));
   await pM.screenshot({ path: '/tmp/merge_list.png' });
 
   console.log('② 도면 · 수정 저장');
@@ -114,6 +121,21 @@ const txt = (page, sel) => page.locator(sel).first().innerText().catch(() => '')
   await saveEdit('M3');
   ok(/세척완료 220/.test(await card('M3')) && /교체 필요 5/.test(await card('M3')) && db.docs.get('acts/M3').items.length === 3, '항목 셋 활동도 저장 뒤 그대로');
   ok(JSON.stringify([...db.docs.entries()].filter(([p]) => /^acts\/M\d\/marks/.test(p))) === raw0, '객실 체크 기록(날짜 · 이름 · 번호)은 하나도 안 바뀜');
+
+  await pM.click('[data-ac="act"][data-id="M5"]');
+  await until(async () => (await pM.locator('.ac-row[data-v="13"]').count()) === 1);
+  const rb = R[160], fb = String(Math.floor(rb / 100));
+  await pM.click('.ac-row[data-v="' + fb + '"]');
+  await pM.click('[data-ac="room"][data-r="' + rb + '"]');
+  ok(await pM.locator('.ac-ik button[aria-pressed="true"]').count() === 2, '객실을 누르면 세척 완료 · 코팅 벗겨짐 둘 다 켜져 있음');
+  await pM.click('.ac-ik [data-v="2"]'); await pM.click('[data-ac="issave"]');
+  ok(await until(() => mark(db, 'M5', rb).t.join() === '1,2,3'), '항목을 더해도 세척 완료가 안 지워짐');
+  ok(await until(async () => /세척 완료 220/.test((await txt(pM, '.ac')).replace(/\s+/g, ' '))), '도면도 세척 완료 220');
+  await pM.evaluate(() => { document.querySelector('.ac').scrollTop = 0; }); await pM.screenshot({ path: '/tmp/m5_map.png', fullPage: true });
+  await pM.locator('.ac-tiles').screenshot({ path: '/tmp/m5_tiles.png' });
+  const p5 = await pM.ctx.newPage(); await p5.goto(BASE + 'print.html?id=M5'); await until(() => p5.evaluate(() => !!window.__printed), 15000);
+  const d5 = await p5.evaluate(() => { const c = document.querySelector('canvas'); return c ? c.toDataURL() : (document.querySelector('img') || {}).src; });
+  if (/^data:/.test(d5 || '')) fs.writeFileSync('/tmp/m5_print.png', Buffer.from(d5.split(',')[1], 'base64')); await p5.close();
 
   console.log('③ 출력');
   const pr = await pM.ctx.newPage(); watch(pr);
