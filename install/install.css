@@ -1,0 +1,104 @@
+/* 앱 설치 페이지 (2026-12-26) — 정비 레포트(rm/install)와 같은 모양. 앱마다 다른 색은 index.html 의 :root 에서 */
+:root{--ink:#111827;--muted:#4B5563;--line:#E0E5EC;--navy:#10233F;--navy2:#1B3A6B;--gold:#C8A96A;--done:#2E7D4F;
+  --f:"Inter","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;--tint:#F3F6FB;--soft:#E6EBF3;--soft2:#CBD6E8;--sh:0 1px 2px rgba(16,35,63,.05),0 8px 24px rgba(16,35,63,.08)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:linear-gradient(180deg,var(--tint) 0,#FFFFFF 420px) no-repeat,#fff;color:var(--ink);font:400 16px/1.5 var(--f);word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+.wrap{max-width:560px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom))}
+h1,h2,h3,p,dl,dd,ul,ol,figure{margin:0;padding:0}
+.hero{display:flex;align-items:center;gap:18px}
+.icon{width:104px;height:104px;border-radius:24px;box-shadow:0 10px 26px rgba(16,35,63,.28);flex:none}
+.ht{min-width:0}
+h1{font-size:28px;line-height:1.2;font-weight:900;letter-spacing:-.02em}
+.ht p{color:var(--muted);font-size:15px;font-weight:500;margin-top:4px}
+.ht .dev{color:var(--navy2);font-weight:700;font-size:14px;margin-top:2px}
+.facts{display:flex;margin-top:24px}
+.facts div{flex:1;text-align:center;padding:0 6px}
+.facts div+div{border-left:1px solid var(--line)}
+.facts div:last-child{flex:1.5}
+.facts dt{font-size:12px;color:var(--muted)}
+.facts dd{font-size:16px;font-weight:800;color:var(--navy);margin-top:2px}
+
+.act{margin-top:24px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:62px;padding:12px 18px;border:0;border-radius:18px;background:linear-gradient(135deg,var(--navy2),var(--navy));color:#fff;font:800 20px/1.3 var(--f);text-decoration:none;text-align:center;cursor:pointer;box-shadow:0 10px 24px rgba(16,35,63,.26);position:relative;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.btn:active{transform:scale(.985)}
+.btn:focus-visible,.btn2:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.btn svg{width:24px;height:24px;flex:none}
+.btn.wait{background:var(--soft);color:var(--navy);box-shadow:none;cursor:default}
+.btn.wait i{position:absolute;left:0;top:0;bottom:0;width:var(--p,0%);background:var(--soft2);transition:width 1s linear}
+.btn.wait span{position:relative}
+.btn2{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin-top:10px;border:1.5px solid var(--line);border-radius:16px;background:#fff;color:var(--navy);font:700 16px var(--f);text-decoration:none;cursor:pointer}
+.sub{margin-top:12px;text-align:center;color:var(--muted);font-size:15px}
+.sub b{color:var(--ink)}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh);padding:20px}
+.ok{text-align:center;padding:26px 20px}
+.ok .ck{width:60px;height:60px;border-radius:50%;background:#E2F2E8;color:var(--done);display:grid;place-items:center;margin:0 auto 12px}
+.ok .ck svg{width:32px;height:32px}
+.ok h3{font-size:21px;font-weight:900}
+.ok p{color:var(--muted);margin-top:6px}
+.help h3{font-size:18px;font-weight:900}
+.help p{color:var(--muted);margin-top:6px;font-size:15px}
+.help p b{color:var(--ink)}
+.help .btn{margin-top:16px;font-size:18px;min-height:56px}
+
+h2{font-size:20px;font-weight:900;letter-spacing:-.01em;margin:36px 0 14px}
+.steps{list-style:none;display:flex;flex-direction:column;gap:12px}
+.steps li{display:grid;grid-template-columns:1fr 124px;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh);padding:14px 14px 14px 16px;min-height:124px}
+.steps .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;font:800 14px var(--f);margin-bottom:8px}
+.steps b{display:block;font-size:17px;line-height:1.4;font-weight:800}
+.steps small{display:block;font-size:14px;line-height:1.45;color:var(--muted);margin-top:4px}
+/* 순서 그림: 휴대폰 화면 한 조각을 작게 그림 */
+.pic{height:104px;border-radius:14px;background:#EEF2F8;position:relative;overflow:hidden;font:700 11px/1.3 var(--f);color:var(--ink)}
+.pic svg{display:block}
+.pic .sheet{position:absolute;left:8px;right:8px;top:16px;bottom:-12px;background:#fff;border-radius:12px;box-shadow:0 4px 14px rgba(16,35,63,.16);padding:9px 8px}
+.pic .rowi{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pic .rowi img{width:26px;height:26px;border-radius:7px}
+.pic .pill{position:absolute;right:10px;bottom:22px;background:var(--navy2);color:#fff;border-radius:99px;padding:5px 12px}
+.pic .bar{position:absolute;left:0;right:0;bottom:0;height:38px;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-around;color:#8A97A8}
+.pic .bar.top{bottom:auto;top:16px;left:8px;right:8px;height:34px;border:0;border-radius:99px;box-shadow:0 3px 10px rgba(16,35,63,.12);justify-content:space-between;padding:0 8px 0 12px}
+.pic .bar.fl{left:8px;right:8px;bottom:12px;height:36px;border:0;border-radius:99px;box-shadow:0 3px 10px rgba(16,35,63,.14);justify-content:space-between;padding:0 6px 0 12px}
+.hit{display:grid;place-items:center;color:var(--navy2);width:28px;height:28px;border-radius:50%;box-shadow:0 0 0 2.5px var(--gold);background:#FFF9EC}
+.pic .ln{height:22px;border-radius:7px;background:#F1F4F8;margin-bottom:5px}
+.pic .on{height:26px;border-radius:8px;background:#FFF9EC;box-shadow:0 0 0 2px var(--gold);display:flex;align-items:center;justify-content:space-between;padding:0 7px;white-space:nowrap;margin-bottom:5px;font-size:10.5px}
+.pic .home{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,26px);gap:10px 12px;place-content:center;background:linear-gradient(150deg,#C9D8EE,#EEF2F8)}
+.pic .home i{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.75)}
+.pic .home img{width:26px;height:26px;border-radius:8px;box-shadow:0 0 0 2.5px var(--gold)}
+.pic .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.pic .hd em{font-style:normal;color:#1F5FA8;border-radius:99px;box-shadow:0 0 0 2.5px var(--gold);background:#FFF9EC;padding:2px 8px}
+
+.shots{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -20px;padding:4px 20px 14px;-webkit-overflow-scrolling:touch}
+.shots figure{flex:0 0 208px;scroll-snap-align:center}
+.shots img{display:block;width:208px;height:416px;object-fit:cover;object-position:top;border-radius:24px;border:5px solid #15263F;box-shadow:var(--sh)}
+.shots figcaption{text-align:center;font-size:14px;font-weight:700;color:var(--muted);margin-top:10px}
+.memo ul{list-style:none;border-top:1px solid var(--line)}
+.memo li{padding:14px 2px;border-bottom:1px solid var(--line);color:var(--muted);font-size:15px}
+.memo li b{color:var(--ink)}
+.foot{margin-top:22px;text-align:center;color:var(--muted);font-size:14px}
+
+.qr{display:flex;align-items:center;gap:22px}
+.qr svg{width:168px;height:168px;flex:none}
+.qr h3{font-size:20px;font-weight:900}
+.qr p{color:var(--muted);margin-top:6px;font-size:15px}
+.two{display:flex;gap:10px}
+@media (max-width:480px){.qr{flex-direction:column;text-align:center}}
+/* 컴퓨터: 왼쪽 소개 · QR, 가운데 정렬 넓게 */
+@media (min-width:900px){
+  .wrap{max-width:760px;padding-top:56px}
+  .shots{justify-content:center;margin:0;padding-left:0;padding-right:0}
+}
+/* 인쇄: 게시판에 붙이는 QR 안내 한 장 */
+@media print{
+  @page{size:A4;margin:18mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff}.wrap{max-width:none;padding:0;text-align:center}
+  .hero{flex-direction:column;gap:20px}.icon{width:120px;height:120px;box-shadow:none}h1{font-size:44px}.ht p{font-size:20px}
+  .facts,.pre,.memo,.foot,.two,h2,.steps,.wide{display:none}.wrap:has(#phone:not(:empty)) #act{display:none}
+  .act{margin-top:36px}.card{border:0;box-shadow:none;padding:0}
+  .qr{flex-direction:column;gap:26px;text-align:center}.qr svg{width:92mm;height:92mm}.qr h3{font-size:32px}.qr p{font-size:20px}
+}
+@media (prefers-reduced-motion:reduce){.btn.wait i{transition:none}}
+.pic .on{gap:4px}.pic .on svg{flex:none}
+.steps li:only-child .n{display:none}
+.wide{margin:0}.wide img{display:none}
+@media (min-width:900px){.wide img{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--line);box-shadow:var(--sh);margin-bottom:26px}}
+h2 small{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0}

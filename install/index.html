@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="only light">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>정비 지원 앱 설치</title>
+<meta name="description" content="정비보조용 정비 지원을 휴대폰에 설치하는 페이지">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:title" content="정비 지원 앱 설치">
+<meta property="og:description" content="눌러서 휴대폰에 설치해 주세요 · 정비보조용">
+<meta property="og:image" content="https://haeundae-rm.github.io/dirty/og.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://haeundae-rm.github.io/dirty/install/">
+<!-- 앱(dirty/)과 같은 manifest 를 그대로 씀 → 여기서 설치해도 똑같은 「정비 지원」 앱이 깔리고 dirty/ 로 열림 -->
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" type="image/png" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="theme-color" content="#FBF5EF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="정비 지원">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Inter:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="install.css?v=1">
+<style>:root{--navy:#8A3F06;--navy2:#B4590C;--gold:#E0A35C;--tint:#FBF5EF;--soft:#F6E8DA;--soft2:#EBCFB2}</style>
+<!-- 크롬이 설치 준비를 알리는 신호는 아주 일찍 올 수 있어 맨 먼저 받아 둠 -->
+<script>window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__bip = e; document.dispatchEvent(new Event('inst-ready')); });</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <img class="icon" src="../icon-512.png" width="104" height="104" alt="">
+    <div class="ht">
+      <h1>정비 지원</h1>
+      <p>정비보조용 더티 지원 앱</p>
+      <p class="dev">해운대 객실팀</p>
+    </div>
+  </header>
+  <dl class="facts">
+    <div><dt>비용</dt><dd>무료</dd></div>
+    <div><dt>설치</dt><dd>1분</dd></div>
+    <div><dt>휴대폰</dt><dd>갤럭시 · 아이폰</dd></div>
+  </dl>
+
+  <section id="act" class="act" aria-live="polite"></section>
+  <section id="steps"></section>
+  <section id="phone"></section>
+
+  <section class="pre">
+    <h2>앱 미리보기</h2>
+    <div class="shots" tabindex="0" aria-label="앱 화면 미리보기">
+      <figure><img src="shot1.jpg" width="390" height="780" alt="더티 요청 알림 화면"><figcaption>더티 요청이 바로 떠요</figcaption></figure>
+      <figure><img src="shot2.jpg" width="390" height="780" alt="담당 객실 확인 화면" loading="lazy"><figcaption>끝난 객실을 눌러 체크</figcaption></figure>
+      <figure><img src="shot3.jpg" width="390" height="780" alt="내 근무 화면" loading="lazy"><figcaption>내 근무도 바로 확인</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="memo">
+    <h2>알아 두세요</h2>
+    <ul>
+      <li><b>이미 앱을 쓰고 있다면</b> 다시 설치하지 않아도 돼요.</li>
+      <li><b>처음 열면</b> 내 이름을 한 번 골라 주세요. 다음부터는 바로 열려요.</li>
+      <li><b>더티 요청 알림</b>은 앱 안의 [알림 받기]를 누르면 켜져요. 아이폰은 홈 화면 아이콘으로 열어야 알림이 와요.</li>
+    </ul>
+  </section>
+  <p class="foot">잘 안 되면 이 화면 그대로 관리자에게 보여 주세요.</p>
+</div>
+<noscript><p class="foot">이 페이지는 자바스크립트가 켜져 있어야 해요.</p></noscript>
+<script>window.INST = { name: '정비 지원', short: '정비 지원', first: '처음 한 번만 내 이름을 골라 주세요.', pc: false, qr: '<svg viewBox="-2 -2 37 37" role="img" aria-label="설치 주소 QR 코드" shape-rendering="crispEdges"><path fill="#fff" d="M-2-2h37v37h-37z"/><path fill="#10233F" d="M0 0h7v1h-7zM12 0h1v1h-1zM14 0h1v1h-1zM16 0h1v1h-1zM18 0h1v1h-1zM22 0h1v1h-1zM26 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM13 1h2v1h-2zM16 1h2v1h-2zM20 1h3v1h-3zM24 1h1v1h-1zM26 1h1v1h-1zM32 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h1v1h-1zM10 2h2v1h-2zM13 2h1v1h-1zM16 2h5v1h-5zM23 2h1v1h-1zM26 2h1v1h-1zM28 2h3v1h-3zM32 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM10 3h1v1h-1zM15 3h1v1h-1zM23 3h2v1h-2zM26 3h1v1h-1zM28 3h3v1h-3zM32 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h2v1h-2zM13 4h1v1h-1zM15 4h1v1h-1zM17 4h2v1h-2zM21 4h1v1h-1zM24 4h1v1h-1zM26 4h1v1h-1zM28 4h3v1h-3zM32 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM13 5h2v1h-2zM16 5h1v1h-1zM18 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM26 6h7v1h-7zM8 7h5v1h-5zM14 7h1v1h-1zM23 7h1v1h-1zM0 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM10 8h1v1h-1zM12 8h4v1h-4zM17 8h1v1h-1zM22 8h5v1h-5zM29 8h3v1h-3zM2 9h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h2v1h-2zM19 9h1v1h-1zM22 9h2v1h-2zM28 9h4v1h-4zM2 10h2v1h-2zM6 10h4v1h-4zM11 10h1v1h-1zM15 10h2v1h-2zM18 10h1v1h-1zM21 10h1v1h-1zM28 10h1v1h-1zM30 10h2v1h-2zM0 11h2v1h-2zM3 11h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM10 11h2v1h-2zM14 11h1v1h-1zM19 11h2v1h-2zM22 11h1v1h-1zM25 11h6v1h-6zM32 11h1v1h-1zM1 12h1v1h-1zM3 12h1v1h-1zM5 12h2v1h-2zM8 12h3v1h-3zM12 12h3v1h-3zM16 12h3v1h-3zM20 12h5v1h-5zM26 12h1v1h-1zM31 12h2v1h-2zM2 13h2v1h-2zM8 13h1v1h-1zM14 13h1v1h-1zM16 13h1v1h-1zM20 13h1v1h-1zM22 13h6v1h-6zM29 13h4v1h-4zM1 14h2v1h-2zM4 14h1v1h-1zM6 14h1v1h-1zM8 14h1v1h-1zM12 14h2v1h-2zM19 14h1v1h-1zM21 14h1v1h-1zM24 14h5v1h-5zM30 14h2v1h-2zM2 15h1v1h-1zM11 15h3v1h-3zM15 15h1v1h-1zM18 15h2v1h-2zM25 15h1v1h-1zM27 15h1v1h-1zM29 15h2v1h-2zM32 15h1v1h-1zM1 16h1v1h-1zM3 16h1v1h-1zM5 16h2v1h-2zM9 16h1v1h-1zM13 16h1v1h-1zM17 16h1v1h-1zM19 16h1v1h-1zM22 16h2v1h-2zM25 16h1v1h-1zM27 16h3v1h-3zM32 16h1v1h-1zM2 17h1v1h-1zM4 17h2v1h-2zM11 17h2v1h-2zM14 17h6v1h-6zM21 17h1v1h-1zM23 17h1v1h-1zM26 17h1v1h-1zM29 17h4v1h-4zM0 18h4v1h-4zM5 18h2v1h-2zM8 18h4v1h-4zM13 18h1v1h-1zM15 18h2v1h-2zM19 18h1v1h-1zM23 18h1v1h-1zM26 18h2v1h-2zM29 18h2v1h-2zM32 18h1v1h-1zM1 19h2v1h-2zM4 19h2v1h-2zM7 19h3v1h-3zM11 19h1v1h-1zM13 19h6v1h-6zM20 19h2v1h-2zM28 19h4v1h-4zM0 20h1v1h-1zM5 20h3v1h-3zM9 20h2v1h-2zM12 20h2v1h-2zM16 20h1v1h-1zM19 20h4v1h-4zM24 20h2v1h-2zM27 20h3v1h-3zM32 20h1v1h-1zM0 21h2v1h-2zM3 21h1v1h-1zM7 21h1v1h-1zM12 21h1v1h-1zM16 21h3v1h-3zM20 21h1v1h-1zM22 21h2v1h-2zM27 21h2v1h-2zM0 22h1v1h-1zM2 22h1v1h-1zM4 22h1v1h-1zM6 22h3v1h-3zM11 22h1v1h-1zM13 22h4v1h-4zM18 22h1v1h-1zM20 22h3v1h-3zM24 22h1v1h-1zM26 22h1v1h-1zM29 22h3v1h-3zM0 23h1v1h-1zM3 23h1v1h-1zM5 23h1v1h-1zM7 23h1v1h-1zM10 23h5v1h-5zM18 23h1v1h-1zM22 23h1v1h-1zM28 23h1v1h-1zM30 23h1v1h-1zM0 24h3v1h-3zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM10 24h1v1h-1zM12 24h1v1h-1zM14 24h3v1h-3zM19 24h2v1h-2zM22 24h1v1h-1zM24 24h6v1h-6zM8 25h2v1h-2zM11 25h1v1h-1zM14 25h2v1h-2zM19 25h2v1h-2zM24 25h1v1h-1zM28 25h1v1h-1zM30 25h1v1h-1zM32 25h1v1h-1zM0 26h7v1h-7zM10 26h6v1h-6zM18 26h1v1h-1zM21 26h1v1h-1zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h1v1h-1zM30 26h2v1h-2zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h3v1h-3zM13 27h1v1h-1zM15 27h2v1h-2zM19 27h2v1h-2zM23 27h2v1h-2zM28 27h3v1h-3zM32 27h1v1h-1zM0 28h1v1h-1zM2 28h3v1h-3zM6 28h1v1h-1zM9 28h1v1h-1zM11 28h1v1h-1zM15 28h1v1h-1zM18 28h1v1h-1zM21 28h1v1h-1zM24 28h6v1h-6zM31 28h1v1h-1zM0 29h1v1h-1zM2 29h3v1h-3zM6 29h1v1h-1zM11 29h4v1h-4zM16 29h1v1h-1zM20 29h6v1h-6zM27 29h3v1h-3zM32 29h1v1h-1zM0 30h1v1h-1zM2 30h3v1h-3zM6 30h1v1h-1zM10 30h1v1h-1zM12 30h3v1h-3zM16 30h2v1h-2zM20 30h2v1h-2zM23 30h3v1h-3zM27 30h2v1h-2zM31 30h2v1h-2zM0 31h1v1h-1zM6 31h1v1h-1zM9 31h2v1h-2zM13 31h4v1h-4zM19 31h2v1h-2zM22 31h1v1h-1zM27 31h4v1h-4zM0 32h7v1h-7zM8 32h2v1h-2zM17 32h1v1h-1zM19 32h2v1h-2zM22 32h4v1h-4zM27 32h1v1h-1zM31 32h1v1h-1z"/></svg>' };</script>
+<script src="install.js?v=1"></script>
+</body>
+</html>
