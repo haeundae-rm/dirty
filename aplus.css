@@ -81,9 +81,9 @@ body{font-variant-numeric:tabular-nums}
 .ghost.pinb.pinon{background:#FFF3C4;border-color:#C99A06;color:#6B5200}
 
 /* 🧹 「청소중」 메이드 위치 (12/27) */
-.brm{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.brm{width:1em;height:1em;fill:currentColor;flex:0 0 auto}.brm .w{fill:none;stroke:#E6F4F1;stroke-width:1.5;stroke-linecap:round}.mk-now.no .brm .w{stroke:#F2F4F7}
 .mk-now{display:flex;align-items:center;gap:10px;margin:2px 16px 12px;padding:10px 12px;border-radius:12px;background:#E6F4F1;color:#0F5E55;font-size:15px;line-height:1.35}
-.mk-now>.brm{font-size:24px}
+.mk-now>.brm{font-size:28px}
 .mk-now b{font:900 21px var(--f-num)}
 .mk-now small{display:block;font-size:13px;color:#33635D}
 .mk-now .etc{margin-top:5px;padding-top:5px;border-top:1px solid #BFE0DA}
