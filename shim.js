@@ -8,7 +8,7 @@
 // 관리자 확인은 Firebase 로그인(소장·부소장 계정) + 보안 규칙. 화면의 adminTok 은 '관리자 모드' 표시용 값일 뿐
 (function () {
   'use strict';
-  var APP_VER = '2026.12.24-2';
+  var APP_VER = '2026.12.27-1';
   var TZ = 'Asia/Seoul';
   var API_URL = 'https://script.google.com/macros/s/AKfycbyPvhvScAcDfGqyxdK9pvr8vtewfjAkHsbRBiN04GCNbzE4HL_zZHODWPPb4xUHQb0LCw/exec';
   var ADMINS = { '소장': 'unieshaeundae+admin@gmail.com', '부소장': 'unieshaeundae+sub@gmail.com', '하우스키퍼': 'unieshaeundae+hk@gmail.com' };   // 하우스키퍼 = 야간 공용 계정 (2026-11-19, 관리자 화면 같음, 비밀번호 따로)
@@ -248,11 +248,16 @@
     S.subs.push(st.listenQuery('sup/' + S.day + '/auto', [], function (docs, m) { var o = {}; docs.forEach(function (d) { o[d.id] = d.data; }); S.auto = o; S.autoGot = !m.fromCache; }, function () { S.autoGot = false; }));
     // 2026-11-21 🔔 메이드 더티 요청 (레포트 앱이 씀, 규칙 v23 전이면 읽기 거절 → 안 보임)
     S.subs.push(st.listenQuery('sup/' + S.day + '/req', [], function (docs) { S.reqs = docs.map(function (d) { var x = d.data || {}; return { id: d.id, maid: x.maid, names: x.names || [x.maid], rooms: x.rooms || [], at: num(x.at), n: x.n || 1, why: x.why, ws: x.ws || [], hist: (Array.isArray(x.hist) ? x.hist : []).map(num).filter(Boolean) }; }); try { refresh(); if (window.dreqPing) window.dreqPing(); } catch (e) {} }, function () { S.reqs = []; }));
+    // 🧹 「청소중」 메이드 위치 (12/27 소장님): 하비스 인디게이터의 흰 빗자루 → 판독 PC 가 maidpos/now 에 씀 (규칙 v62 전이면 읽기 거절 → 안 보임)
+    //   3분마다 오는 「살아있음」 만으로는 다시 그리지 않음 (방이 바뀔 때만)
+    S.pos = null;
+    S.subs.push(st.listenDoc('maidpos/now', function (d) { var o = posKey(S.pos); S.pos = d || null; if (S.ready && posKey(S.pos) !== o) { try { refresh(); } catch (e) {} } }, function () { S.pos = null; }));
     S.subs.push(st.listenDoc('sup_meta/names', function (d) { S.names = d; S.namesGot = true; changed(); }, function (e) { S.namesGot = true; subErr('명단', e); }));
     S.subs.push(st.listenDoc('sup_meta/relay', function (d) { S.relay = d; decorate(); }, function () {}));
     S.subs.push(st.listenDoc('sup_meta/roster', function (d) { S.roster = d || null; changed(); }, function () {}));
     S.subs.push(st.listenDoc('sup_meta/acts_deleted', function (d) { (d && Array.isArray(d.ids) ? d.ids : []).forEach(function (x) { A.gone[x] = 1; }); }, function () {}));   // 지운 활동 ID (같은 ID 다시 안 씀)
   }
+  function posKey(d) { return d ? d.day + JSON.stringify(d.rooms || {}) : ''; }
   function subErr(what, e) {
     S.err = what + ' 받기 실패: ' + (e && (e.code || e.message) || e);
     report('listen', S.err);
@@ -504,6 +509,8 @@
     _S: S, _server: SERVER, _A: A, _act: ACT,
     autoAlerts: function () { return (S.alerts || []).slice(); },
     reqs: function () { return (S.reqs || []).slice(); },
+    // 🧹 오늘 「청소중」 표시 { 호실: { at, hm, on, pre, off } } — 판독 PC 소식이 8분 넘게 끊겼거나 오늘 것이 아니면 null (옛 위치를 보여 주지 않음)
+    pos: function () { var d = S.pos; return d && d.day === today() && d.rooms && Math.abs(Date.now() - Number(d.at || 0)) < 8 * 60e3 ? d.rooms : null; },
     // 관리자 '정비보조 명단' (11/8)
     roster: {
       recent: function () { return ((S.names && S.names.names) || []).slice(); },

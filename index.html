@@ -265,7 +265,7 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
  .amode{flex-wrap:wrap}.amode>span{flex:1 1 100%;order:3}.amode button{white-space:nowrap;flex:0 0 auto}
 }
 </style>
-<link rel="stylesheet" href="aplus.css?v=2026.12.24-2">
+<link rel="stylesheet" href="aplus.css?v=2026.12.27-1">
 </head>
 <body>
 <header class="top">
@@ -277,11 +277,11 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
 <main id="main"><div class="notice"><strong>오늘 배정을 불러오고 있어요.</strong></div></main>
 <div id="sheet"></div>
 <script src="dlg.js?v=1"></script>
-<script src="server.js?v=2026.12.24-2"></script>
-<script src="act.js?v=2026.12.24-2"></script>
-<script src="autosup.js?v=2026.12.24-2"></script>
-<script src="autoreload.js?v=2026.12.24-2"></script>
-<script src="shim.js?v=2026.12.24-2"></script>
+<script src="server.js?v=2026.12.27-1"></script>
+<script src="act.js?v=2026.12.27-1"></script>
+<script src="autosup.js?v=2026.12.27-1"></script>
+<script src="autoreload.js?v=2026.12.27-1"></script>
+<script src="shim.js?v=2026.12.27-1"></script>
 <script>
 var plan = null, checks = {}, tab = null, dlg = null, busyChg = false, pver = 0;  // pver: 담당 변경 횟수. 변경 전에 출발한 응답의 담당 정보는 버림
 var openCards = {}, openSecs = {};
@@ -458,19 +458,40 @@ function pinKey(){ return 'dust_pin_' + ((plan && plan.date) || ''); }
 function pins(){ var k = pinKey(); if (PIN.key !== k) { PIN.key = k; try { PIN.set = JSON.parse(lsGet(k) || '{}') || {}; } catch (e) { PIN.set = {}; } } return PIN.set; }
 function pinToggle(r){ var s = pins(); if (s[r]) delete s[r]; else s[r] = Date.now(); lsSet(pinKey(), JSON.stringify(s)); buzz(25); render(); }
 function pinCount(m){ var s = pins(); return m.rooms.filter(function(r){ return s[r] && !checks[r]; }).length; }
+// 🧹 메이드가 어디 있는지 (12/27 소장님): 하비스 「청소중」 빗자루가 켜진 방으로 짐작. 키를 꽂아 두고 다른 방에 갔을 수도 있어 「있을 것 같아요」
+//   가장 늦게 시작한 방을 크게, 아직 켜져 있는 같은 메이드의 다른 방은 작게. 오래됐다고 숨기지 않음. 정비가 끝난 방(공실)은 하비스 표시가 꺼져 저절로 빠짐
+//   이미 벗긴 방도 뺄 수 없음 — 벗긴 뒤에 메이드가 그 방을 정비하고 있으니까
+var BROOM = '<svg class="brm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 11.5 12.5"/><path d="M9 10.5l4.5 4.5c-1.2 3.4-4 5.2-9.5 5 .2-5 1.7-8.3 5-9.5z"/><path d="M8.5 19.5l1.5-2.5"/></svg>';
+function posOf(m){
+  var P = window.SupShim && SupShim.pos ? SupShim.pos() : null; if (!P) return null;
+  var on = [], off = [];
+  m.rooms.forEach(function(r){ var x = P[String(r).replace(/^0+/, '')]; if (!x || !x.at) return; (x.on ? on : off).push({ r: r, at: Number(x.at), hm: String(x.hm || ''), pre: !!x.pre, off: Number(x.off || 0) }); });
+  on.sort(function(a, b){ return b.at - a.at || (floorKey({ rooms: [a.r] }) - floorKey({ rooms: [b.r] })); }); off.sort(function(a, b){ return b.off - a.off; });
+  return { on: on, last: off[0] || null };
+}
+function posStart(x){ return esc(x.hm) + (x.pre ? ' 이전부터' : ' 시작'); }
+function posHtml(m){
+  var p = m._pos; if (!p) return '';
+  if (!p.on.length) return p.last ? '<div class="mk-now no">'+BROOM+'<span>지금 청소중 표시가 켜진 방 없음<small>마지막 '+esc(p.last.r)+'호 · '+esc(hm(p.last.off))+'에 꺼짐</small></span></div>' : '';
+  var a = p.on[0], etc = p.on.slice(1), min = Math.max(0, Math.floor((Date.now() - a.at) / 60000));
+  return '<div class="mk-now">'+BROOM+'<span><b>'+esc(a.r)+'호</b>에 있을 것 같아요<small>'+posStart(a)+(a.pre ? '' : ' · '+min+'분째')+'</small>'+
+    (etc.length ? '<small class="etc">표시가 켜진 다른 방 '+etc.map(function(x){ return '<i><strong>'+esc(x.r)+'</strong> '+posStart(x)+'</i>'; }).join(' · ')+'</small>' : '')+'</span></div>';
+}
 function roomTile(r, m, viewer){
   var c = checks[r], isNew = m.added && m.added.indexOf(r) >= 0, other = c && c.worker && c.worker !== viewer;
   var sub = c ? hm(c.at) + (other ? ' ' + c.worker : '') : (isNew ? '추가' : '');
   var want = !c && m._want && m._want.indexOf(r) >= 0, pin = !c && !!pins()[r];
   if (pin) sub = '📌 나중';
   if (want) sub = '먼저';
-  return '<button class="room'+(c ? ' on' : '')+(other ? ' other' : '')+(isNew ? ' new' : '')+(want ? ' want' : '')+(pin ? ' pin' : '')+'" data-r="'+esc(r)+'" data-m="'+esc(m.name)+'">'+esc(r)+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</button>';
+  var here = m._pos && m._pos.on.length && m._pos.on[0].r === r;
+  if (here && !sub) sub = '청소중';
+  return '<button class="room'+(c ? ' on' : '')+(other ? ' other' : '')+(isNew ? ' new' : '')+(want ? ' want' : '')+(pin ? ' pin' : '')+(here ? ' mk' : '')+'" data-r="'+esc(r)+'" data-m="'+esc(m.name)+'">'+esc(r)+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</button>';
 }
 function maidCard(m, w){
   var d = doneOf(m), n = m.dirty, full = isFull(m), over = n > 0 && d > n;
   var cls = n === 0 ? 'idle' : over ? 'full over' : full ? 'full' : d > 0 ? 'prog' : 'idle';
   var style = ' style="--wc:'+esc(w.color)+'"', q = reqOf(m);
-  m._want = q ? q.rooms : null;
+  m._want = q ? q.rooms : null; m._pos = posOf(m);
   if (full && !openCards[m.name] && !q) {   // 할당량을 채운 카드는 한 줄로 접기 (11/25: 요청이 남아 있으면 펼쳐 둠)
     return '<section class="maid '+cls+'"'+style+'><button class="fold" data-fold="'+esc(m.name)+'"><span>✓</span><span class="nm">'+esc(m.name)+'</span><span class="floor">'+esc(m.floors)+'</span>'+
       (m.taken ? '<span class="badge">추가</span>' : '')+'<span class="r">'+(q ? '🔔 ' : '')+(over ? '완료 +'+(d - n) : '완료')+' · '+d+'/'+n+' ▾</span></button></section>';
@@ -480,7 +501,7 @@ function maidCard(m, w){
   var h = '<section class="maid '+cls+(q ? ' asked' : '')+'"'+style+'><div class="maid-head"><span class="nm">'+esc(m.name)+'</span><span class="floor">'+esc(m.floors)+'</span>'+(pc ? '<span class="pinc">📌 나중에 '+pc+'실</span>' : '')+
     (m.taken ? '<span class="badge">'+(autoTaken(m) ? '자동' : '추가')+'</span>' : '')+(full ? '<button class="unfold" data-fold="'+esc(m.name)+'">접기 ▴</button>' : '')+
     '<div class="stat"><span class="big">'+big+'</span><button class="qty" data-edit="'+esc(m.name)+'" title="지원 수량 수정">완료 '+d+' / 목표 '+n+' ✎</button></div></div>'+
-    '<div class="pbar"><i style="width:'+(n ? Math.min(100, d / n * 100) : 0)+'%"></i></div>'+(q ? reqHtml(q) : '')+'<div class="rooms">';
+    '<div class="pbar"><i style="width:'+(n ? Math.min(100, d / n * 100) : 0)+'%"></i></div>'+(q ? reqHtml(q) : '')+posHtml(m)+'<div class="rooms">';
   m.rooms.forEach(function(r){ h += roomTile(r, m, w.name); });
   var lastH = m.handoffs && m.handoffs.length ? m.handoffs[m.handoffs.length - 1] : null;
   var hint = (m.taken ? '가져온 담당 · ' : '') + (lastH ? lastH.from + ' 님에게서 넘겨받음 · ' : '') + '배정 객실 '+m.rooms.length+'실 중 지원한 객실을 체크';
@@ -1771,9 +1792,9 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
 </script>
 
 <script>SupShim.post();</script>
-<script src="distcalc.js?v=2026.12.24-2"></script>
-<script src="dist.js?v=2026.12.24-2"></script>
-<script src="staff.js?v=2026.12.24-2"></script>
+<script src="distcalc.js?v=2026.12.27-1"></script>
+<script src="dist.js?v=2026.12.27-1"></script>
+<script src="staff.js?v=2026.12.27-1"></script>
 <script>
 /* 정비보조 명단 (2026-11-12): 직원 명단(staff, 직종 '정비보조')을 관리자가 관리 → 저장할 때 근무자 이름 고르기 목록(sup_meta/roster)도 맞춤
    재직·입사 진행 = 이름 목록에 넣음, 퇴사 = 이름 목록에서 뺌. 최근 근무했는데 명단에 없는 이름은 눌러서 추가 */
@@ -1880,6 +1901,6 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
   } catch (e) {}
 })();
 </script>
-<script type="module" src="boot.js?v=2026.12.24-2"></script>
+<script type="module" src="boot.js?v=2026.12.27-1"></script>
 </body>
 </html>

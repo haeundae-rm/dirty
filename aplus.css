@@ -79,3 +79,16 @@ body{font-variant-numeric:tabular-nums}
 .room.pin.want{border:3px solid #E8710A !important;background:#FFF0E0 !important;color:#8A3D00 !important}
 .pinc{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#FFF3C4;color:#6B5200;font:800 12px var(--f-body)}
 .ghost.pinb.pinon{background:#FFF3C4;border-color:#C99A06;color:#6B5200}
+
+/* 🧹 「청소중」 메이드 위치 (12/27) */
+.brm{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.mk-now{display:flex;align-items:center;gap:10px;margin:2px 16px 12px;padding:10px 12px;border-radius:12px;background:#E6F4F1;color:#0F5E55;font-size:15px;line-height:1.35}
+.mk-now>.brm{font-size:24px}
+.mk-now b{font:900 21px var(--f-num)}
+.mk-now small{display:block;font-size:13px;color:#33635D}
+.mk-now .etc{margin-top:5px;padding-top:5px;border-top:1px solid #BFE0DA}
+.mk-now .etc i{font-style:normal;white-space:nowrap}
+.mk-now .etc strong{font-size:15px}
+.mk-now.no{background:#F2F4F7;color:#4C5B74}.mk-now.no small{color:#4C5B74}
+.room.mk{outline:3px solid #0F766E;outline-offset:-2px}
+.room.mk:not(.on):not(.want):not(.pin) small{color:#0F766E;font-weight:800}
