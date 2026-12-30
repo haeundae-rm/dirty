@@ -54,8 +54,12 @@ async function phone(browser, db, name, opts) {
     try {
       Object.defineProperty(Notification, 'permission', { configurable: true, get: () => localStorage.getItem('__perm') || 'default' });
       Notification.requestPermission = () => new Promise(r => setTimeout(() => { const v = localStorage.getItem('__permAnswer') || 'granted'; localStorage.setItem('__perm', v); window.__asked = (window.__asked || 0) + 1; r(v); }, 50));
-      navigator.serviceWorker.register = async () => ({ fake: 1 });
-      Object.defineProperty(navigator.serviceWorker, 'ready', { configurable: true, get: () => Promise.resolve({ fake: 1 }) });
+      // 구독은 진짜처럼: 버리기 전까지 같은 토큰, 버리고 새로 받으면 끝에 -r1, -r2 …
+      const g = k => localStorage.getItem(k), pm = { getSubscription: async () => (g('__sub') === '0' ? null : { unsubscribe: async () => { localStorage.setItem('__sub', '0'); return true; } }) };
+      window.__subTok = () => { if (g('__sub') === '0') { localStorage.setItem('__sub', '1'); localStorage.setItem('__subN', String(Number(g('__subN') || 0) + 1)); } return Number(g('__subN') || 0) ? '-r' + g('__subN') : ''; };
+      const reg = { fake: 1, pushManager: pm };
+      navigator.serviceWorker.register = async () => reg;
+      Object.defineProperty(navigator.serviceWorker, 'ready', { configurable: true, get: () => Promise.resolve(reg) });
     } catch (e) { console.log('stub fail ' + e); }
   });
   const page = await ctx.newPage();
@@ -121,6 +125,21 @@ const openSec = async (p, sec, sel) => until(async () => { await p.evaluate(s =>
   await pK.reload(); await until(async () => /남은 더티/.test(await txt(pK, '.sum')));
   ok(await until(async () => (db.docs.get('push/' + uidK) || {}).name === '박보조', 5000), 'push 이름 = 박보조');
   ok(pushDocs().length === 1, '문서는 여전히 1개 (uid 같음)');
+
+  console.log('⑤-2 서버가 죽은 등록을 지움 → 앱을 다시 열면 새 토큰으로 다시 연결 (전엔 최대 사흘 「켜짐」으로만 보임)');
+  const tok5 = db.docs.get('push/' + uidK).token; db.docs.delete('push/' + uidK);
+  await pK.reload(); await until(async () => /남은 더티/.test(await txt(pK, '.sum')));
+  ok(await until(async () => { const d = db.docs.get('push/' + uidK); return d && d.token !== tok5 && d.name === '박보조'; }, 5000), '새 토큰으로 다시 등록');
+  ok(await until(async () => /알림 켜짐/.test(await txt(pK, '.pushok'))), '다시 「알림 켜짐」');
+  const at5 = JSON.stringify(db.docs.get('push/' + uidK).at); await pK.reload(); await until(async () => /남은 더티/.test(await txt(pK, '.sum'))); await sleep(1500);
+  ok(JSON.stringify(db.docs.get('push/' + uidK).at) === at5, '멀쩡하면 다시 쓰지 않음');
+
+  console.log('⑤-3 다시 연결이 안 되면 「켜짐」이라 하지 않음');
+  db.docs.delete('push/' + uidK); await pK.ctx.addInitScript(() => { if (localStorage.getItem('__failTok')) window.__fakePushFail = '토큰 오류(시험)'; }); await pK.evaluate(() => localStorage.setItem('__failTok', '1'));
+  await pK.reload(); await until(async () => /남은 더티/.test(await txt(pK, '.sum')));
+  ok(await until(async () => /토큰 오류/.test(await txt(pK, '.pushc')) && (await pK.locator('.pushok').count()) === 0, 6000), '오류와 [알림 받기] 단추');
+  await pK.evaluate(() => { localStorage.removeItem('__failTok'); window.__fakePushFail = ''; }); await pK.click('.pushc [data-push-on]');
+  ok(await until(async () => !!db.docs.get('push/' + uidK) && /알림 켜짐/.test(await txt(pK, '.pushok')), 5000), '단추를 누르면 다시 연결');
 
   console.log('⑥ 다른 휴대폰: 허용 안 함(차단)');
   const pP = await phone(browser, db, '박보조');
