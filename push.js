@@ -2,11 +2,13 @@
 // 정비보조가 [알림 받기]를 한 번 누르면: 휴대폰 알림 허락 → sw.js 등록 → FCM 토큰 → push/{uid} {app:'dirty', name, token}
 // 서버 함수 dreqPush 가 메이드 더티 요청(sup/{날짜}/req/{메이드})이 새로 오면 담당 정비보조(ws) 이름과 같은 휴대폰에 보냄
 // 이름을 바꿔 고르거나 사흘이 지나면 앱을 열 때 저절로 다시 등록 (토큰 · 이름 · 3주 기준 '최근 사용' 갱신)
-const VER = '2026.12.27-2';
-const KEY = 'dust_push', AGAIN = 3 * 24 * 3600e3;
+// 12/30 소장님 「더티요청도 마찬가지 아닌가」: 전엔 휴대폰에 적어 둔 것만 보고 「알림 켜짐」이라 했음 → 서버가 죽은 등록을 지워도 최대 사흘 켜짐으로 보이고 알림은 안 옴
+//   이제 앱을 열 때와 30분마다 서버에 등록이 그대로 있는지 보고, 없거나 다르면 새로 연결 (메이드 앱 rm/app/push.js 와 같은 방식)
+const VER = '2026.12.30-1';
+const KEY = 'dust_push', AGAIN = 3 * 24 * 3600e3, CHECK = 30 * 60e3;
 
 export function initPush(store) {
-  let uid = '', busy = false, err = '', tried = 0;
+  let uid = '', busy = false, err = '', tried = 0, checked = 0;
   const ls = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } };
   const save = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} };
   const ua = navigator.userAgent || '';
@@ -17,16 +19,28 @@ export function initPush(store) {
   const redraw = () => { try { if (typeof window.render === 'function') window.render(); } catch (e) {} };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  async function register(name) {
+  const late = (p, ms, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
+  // fresh = 죽은 구독을 버리고 새로 (그냥 부르면 Firebase 가 휴대폰에 적어 둔 옛 토큰을 그대로 돌려줄 수 있음)
+  async function register(name, fresh) {
     const reg = await navigator.serviceWorker.register('sw.js');
-    await navigator.serviceWorker.ready;
-    const tok = await store.pushToken(reg);
+    await late(navigator.serviceWorker.ready, 20000, '알림 준비가 늦어요. 앱을 닫았다 다시 열어 주세요');
+    if (fresh) { const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe().catch(() => {}); }
+    let tok;
+    try { tok = await late(store.pushToken(reg), 20000, '알림 등록이 늦어요. 인터넷 연결을 확인해 주세요'); }
+    catch (e) { if (navigator.onLine !== false && !fresh) save(Object.assign(ls(), { dead: 1 })); throw e; }
     if (!tok) throw new Error('이 휴대폰 브라우저는 알림을 지원하지 않아요');
     await Promise.race([
       store.set('push/' + uid, { app: 'dirty', name, token: tok, at: store.SERVER_TIME, ua: ua.slice(0, 200), ver: VER }),
       new Promise((_, no) => setTimeout(() => no(new Error('저장이 늦어요. 인터넷 연결을 확인해 주세요')), 15000))
     ]);
-    save({ uid, name, at: Date.now(), tok: tok.slice(-12) });
+    save({ uid, name, at: Date.now(), tok: tok.slice(-12) }); checked = Date.now();
+  }
+  // 서버에 이 휴대폰 등록이 그대로 있나: 'ok' / 'gone'(서버가 지움 = 죽은 등록) / 'diff'(휴대폰 구독이 없거나 이름 · 토큰이 다름)
+  async function look(name) {
+    const d = await late(store.get('push/' + uid, true), 15000, '확인이 늦어요');
+    if (!d || !d.token) return 'gone';
+    const reg = await late(navigator.serviceWorker.ready, 15000, '확인이 늦어요'), sub = await reg.pushManager.getSubscription();
+    return sub && d.name === name && d.token.slice(-12) === ls().tok ? 'ok' : 'diff';
   }
 
   const P = {
@@ -41,6 +55,7 @@ export function initPush(store) {
       const L = ls(), p = perm();
       if (p === 'granted' && L.uid === uid && L.name === name) { P.sync(name); return '<p class="pushok">🔔 더티 요청 알림 켜짐 (앱이 꺼져 있어도 울려요)</p>'; }
       if (p === 'granted' && uid) P.sync(name);
+      if (p === 'granted' && (busy || !uid) && !err) return '<p class="pushok">🔔 더티 요청 알림을 연결하는 중이에요…</p>';
       if (p === 'denied') return '<div class="pushc off"><b>🔕 이 휴대폰은 알림이 막혀 있어요</b><span>크롬 주소창 왼쪽 아이콘(또는 ⋮ → 설정 → 사이트 설정 → 알림)에서 이 사이트 알림을 \'허용\'으로 바꾼 뒤 다시 눌러 주세요.</span><button data-push-on="1">다시 확인</button></div>';
       return '<div class="pushc"><b>🔔 더티 요청 알림 받기</b><span>메이드가 더티를 요청하면 앱이 꺼져 있어도 휴대폰이 울려요. 한 번만 누르고 \'허용\'을 눌러 주세요.</span>' +
         (err ? '<em>' + esc(err) + '</em>' : '') +
@@ -54,17 +69,26 @@ export function initPush(store) {
       return Promise.resolve(ask).then(async p => {
         if (p !== 'granted') { err = p === 'denied' ? '' : '\'허용\'을 눌러야 알림을 받을 수 있어요'; return; }
         if (!uid) throw new Error('잠시 후 다시 눌러 주세요 (로그인 중)');
-        await register(name);
+        await register(name, !!ls().dead);
       }).catch(e => { err = (e && e.message) || '알림을 켜지 못했어요'; }).then(() => { busy = false; redraw(); });
     },
     // 허락된 휴대폰: 이름 · 로그인이 바뀌었거나 사흘 지났으면 조용히 다시 등록
     sync(name) {
       if (busy || !uid || !name || perm() !== 'granted') return;
-      const L = ls();
-      if (L.uid === uid && L.name === name && Date.now() - (L.at || 0) < AGAIN) return;
-      if (Date.now() - tried < 60e3) return;   // 실패했으면 1분 뒤에 다시 (화면 그릴 때마다 되풀이 안 하게)
-      tried = Date.now(); busy = true;
-      register(name).then(() => { err = ''; }, e => { err = (e && e.message) || ''; }).then(() => { busy = false; redraw(); });
+      const L = ls(), now = Date.now(), go = fresh => { tried = Date.now(); busy = true; register(name, fresh).then(() => { err = ''; }, e => { err = (e && e.message) || '알림을 연결하지 못했어요'; }).then(() => { busy = false; redraw(); }); };
+      if (L.uid === uid && L.name === name && !L.dead) {
+        if (now - checked < CHECK) return;
+        checked = now; busy = true;
+        look(name).then(r => {
+          busy = false;
+          if (r === 'ok' && now - (L.at || 0) < AGAIN) return;
+          if (r !== 'ok') save({ dead: r === 'gone' ? 1 : 0 });
+          go(r === 'gone'); redraw();
+        }, () => { busy = false; checked = now - CHECK + 60e3; });   // 인터넷이 안 되면 그대로 두고 1분 뒤 다시 확인
+        return;
+      }
+      if (now - tried < 60e3) return;   // 실패했으면 1분 뒤에 다시 (화면 그릴 때마다 되풀이 안 하게)
+      go(!!L.dead);
     },
     _state: () => ({ uid, busy, err, perm: perm(), local: ls() })
   };

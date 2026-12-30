@@ -5,7 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/fireba
 import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut as fbSignOut } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  doc, collection, onSnapshot, getDoc, getDocs, setDoc, deleteDoc, query, where, serverTimestamp, Timestamp
+  doc, collection, onSnapshot, getDoc, getDocFromServer, getDocs, setDoc, deleteDoc, query, where, serverTimestamp, Timestamp
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 // 12/13 소장님 「허브에서 활동판을 열 때만 가끔 안 열림」: 이 앱은 로그인을 'sup' 이름으로 따로 보관해서, 허브에 소장으로 로그인돼 있어도
@@ -69,7 +69,7 @@ export function listenQuery(c, w, cb, onErr) {
     cb(docs, { fromCache: s.metadata.fromCache, pending: docs.filter(d => d.pending).length });
   }, e => onErr && onErr(e));
 }
-export async function get(path) { const s = await getDoc(ref(path)); return s.exists() ? snapData(s) : null; }
+export async function get(path, serverOnly) { const s = await (serverOnly ? getDocFromServer : getDoc)(ref(path)); return s.exists() ? snapData(s) : null; }
 export async function getQuery(c, w) { const s = await getDocs(q(c, w)); return s.docs.map(d => ({ id: d.id, data: snapData(d) })); }
 export function set(path, data) { return setDoc(ref(path), enc(data)); }
 export function del(path) { return deleteDoc(ref(path)); }   // 활동판 시험 활동 완전 삭제 (11/8, 관리자만 · 체크 0건)

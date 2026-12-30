@@ -71,6 +71,7 @@ function make() {
     if (!uid) return false;
     const p = path.split('/');
     if (p[0] === 'sup' || p[0] === 'sup_meta' || p[0] === 'acts') return true;
+    if (p[0] === 'push' && p.length === 2 && p[1] === uid) return true;   // v26: 본인 등록은 읽을 수 있음 (연결 확인, 12/30)
     if (p[0] === 'maidpos') return !api.denyPos;   // v62: 청소중 메이드 위치 (로그인한 앱은 읽기만)
     return isAdmin(uid);
   }

@@ -86,4 +86,4 @@ window.addEventListener('online', reconnect);
 window.__fake = { pending: () => pending.length, down: v => { window.__fakeDown = v; if (v) emitAll(); else reconnect(); } };
 setTimeout(flush, 50);
 // 🔔 푸시 토큰 (시험: window.__fakePushToken 값, 없으면 'fake-push-<uid>')
-export async function pushToken() { if (window.__fakePushFail) throw new Error(window.__fakePushFail); return window.__fakePushToken || ('fake-push-' + (user && user.uid)); }
+export async function pushToken() { if (window.__fakePushFail) throw new Error(window.__fakePushFail); return window.__fakePushToken || ('fake-push-' + (user && user.uid) + (window.__subTok ? window.__subTok() : '')); }
