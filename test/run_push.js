@@ -141,6 +141,14 @@ const openSec = async (p, sec, sel) => until(async () => { await p.evaluate(s =>
   await pK.evaluate(() => { localStorage.removeItem('__failTok'); window.__fakePushFail = ''; }); await pK.click('.pushc [data-push-on]');
   ok(await until(async () => !!db.docs.get('push/' + uidK) && /알림 켜짐/.test(await txt(pK, '.pushok')), 5000), '단추를 누르면 다시 연결');
 
+  console.log('⑤-4 서버가 보냈는데 못 받은 알림 → dreq_miss (허브 첫 화면에 이름)');
+  const re = async () => { await pK.reload(); await until(async () => /남은 더티/.test(await txt(pK, '.sum'))); }, sid = m => (Date.now() - m * 60e3) + '-0', miss = () => db.docs.get('dreq_miss/' + uidK);
+  await pK.evaluate(() => localStorage.setItem('dust_push_miss', JSON.stringify({ since: Date.now() - 36e5, n: 0 })));
+  const S3 = [sid(90), sid(20), sid(10), sid(0)]; await db.serverWrite('dreq_sent/' + uidK, { sids: S3 }); await re();
+  ok(await until(async () => miss() && miss().miss === 2 && miss().name === '박보조', 5000), '2번 이어서 못 받음 (켜지기 전 · 방금 보낸 것은 안 셈)');
+  await pK.evaluate(async x => { const c = await caches.open('dreq-push'); await c.put(location.origin + '/dirty/__got/' + x, new Response('1')); }, S3[2]); await re();
+  ok(await until(async () => miss().miss === 0, 5000), '하나라도 받으면 0');
+
   console.log('⑥ 다른 휴대폰: 허용 안 함(차단)');
   const pP = await phone(browser, db, '박보조');
   await pP.evaluate(() => localStorage.setItem('__permAnswer', 'denied'));

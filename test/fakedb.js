@@ -55,6 +55,10 @@ function make() {
         && (d.w === '' || isName(d.w)) && str(d.msg, 120) && isServer(d.at) && d.uid === uid ? '' : 'auto';
     }
     if (p[0] === 'sup' && p[2] === 'req' && p.length === 4) return isAdmin(uid) ? '' : 'req-maid-only';   // v23: 메이드 더티 요청 (레포트 앱만 씀)
+    if (p[0] === 'dreq_miss' && p.length === 2) {   // v64: 📭 못 받은 수 — 본인 uid 문서만
+      const d = data || {};
+      return p[1] === uid && Object.keys(d).every(k => ['name', 'miss', 'at', 'ua', 'ver'].includes(k)) && isName(d.name) && Number.isInteger(d.miss) && d.miss >= 0 && d.miss <= 50 && isServer(d.at) && str(d.ua, 200) && str(d.ver, 20) ? '' : 'dreq_miss';
+    }
     if (p[0] === 'push' && p.length === 2) {   // v26: 🔔 푸시 토큰 — 본인 uid 문서만
       const d = data || {}, ks = Object.keys(d);
       if (op === 'delete') return isAdmin(uid) ? '' : 'admin-only';
@@ -71,6 +75,7 @@ function make() {
     if (!uid) return false;
     const p = path.split('/');
     if (p[0] === 'sup' || p[0] === 'sup_meta' || p[0] === 'acts') return true;
+    if (p[0] === 'dreq_sent' && p.length === 2 && p[1] === uid) return true;   // v64
     if (p[0] === 'push' && p.length === 2 && p[1] === uid) return true;   // v26: 본인 등록은 읽을 수 있음 (연결 확인, 12/30)
     if (p[0] === 'maidpos') return !api.denyPos;   // v62: 청소중 메이드 위치 (로그인한 앱은 읽기만)
     return isAdmin(uid);
