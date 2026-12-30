@@ -4,8 +4,8 @@
 // 이름을 바꿔 고르거나 사흘이 지나면 앱을 열 때 저절로 다시 등록 (토큰 · 이름 · 3주 기준 '최근 사용' 갱신)
 // 12/30 소장님 「더티요청도 마찬가지 아닌가」: 전엔 휴대폰에 적어 둔 것만 보고 「알림 켜짐」이라 했음 → 서버가 죽은 등록을 지워도 최대 사흘 켜짐으로 보이고 알림은 안 옴
 //   이제 앱을 열 때와 30분마다 서버에 등록이 그대로 있는지 보고, 없거나 다르면 새로 연결 (메이드 앱 rm/app/push.js 와 같은 방식)
-const VER = '2026.12.30-1';
-const KEY = 'dust_push', AGAIN = 3 * 24 * 3600e3, CHECK = 30 * 60e3;
+const VER = '2026.12.30-2';
+const KEY = 'dust_push', AGAIN = 3 * 24 * 3600e3, CHECK = 30 * 60e3, MISS = 'dust_push_miss', LAG = 2 * 60e3;
 
 export function initPush(store) {
   let uid = '', busy = false, err = '', tried = 0, checked = 0;
@@ -41,6 +41,21 @@ export function initPush(store) {
     if (!d || !d.token) return 'gone';
     const reg = await late(navigator.serviceWorker.ready, 15000, '확인이 늦어요'), sub = await reg.pushManager.getSubscription();
     return sub && d.name === name && d.token.slice(-12) === ls().tok ? 'ok' : 'diff';
+  }
+
+  // 📭 못 받은 더티 요청 알림 찾기 (12/30, rm/app/push.js 와 같은 방식): 서버가 보낸 번호(dreq_sent/{uid}.sids) 중 이 휴대폰 sw.js 가 못 받은 것을 최근 것부터 이어서 셈
+  //   → dreq_miss/{uid} { name, miss } (수가 바뀔 때만). 2번 이상이면 허브 첫 화면에 이름. 하나라도 받으면 0. 규칙 v64 전이면 읽기 거절 → 조용히 넘어감
+  async function missed(name) {
+    let M = {}; try { M = JSON.parse(localStorage.getItem(MISS) || '{}') || {}; } catch (e) {}
+    const keep = () => { try { localStorage.setItem(MISS, JSON.stringify(M)); } catch (e) {} };
+    if (!M.since) { M = { since: Date.now(), n: 0 }; keep(); }
+    const d = await store.get('dreq_sent/' + uid, true), L = (d && Array.isArray(d.sids) ? d.sids : []).map(String).filter(x => { const t = parseInt(x, 10); return t >= M.since && t < Date.now() - LAG; }).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+    if (!L.length) return;
+    const got = {}; (await (await caches.open('dreq-push')).keys()).forEach(r => { got[r.url.split('/').pop()] = 1; });
+    let n = 0; for (let i = L.length - 1; i >= 0 && !got[L[i]]; i--) n++;
+    if (n === (M.n || 0)) return;
+    await store.set('dreq_miss/' + uid, { name, miss: n, at: store.SERVER_TIME, ua: ua.slice(0, 200), ver: VER });
+    M.n = n; keep();
   }
 
   const P = {
@@ -81,6 +96,7 @@ export function initPush(store) {
         checked = now; busy = true;
         look(name).then(r => {
           busy = false;
+          missed(name).catch(e => console.warn('못 받은 알림 확인 실패', e));
           if (r === 'ok' && now - (L.at || 0) < AGAIN) return;
           if (r !== 'ok') save({ dead: r === 'gone' ? 1 : 0 });
           go(r === 'gone'); redraw();
