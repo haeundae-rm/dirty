@@ -8,7 +8,7 @@
 // 관리자 확인은 Firebase 로그인(소장·부소장 계정) + 보안 규칙. 화면의 adminTok 은 '관리자 모드' 표시용 값일 뿐
 (function () {
   'use strict';
-  var APP_VER = '2026.12.30-2';
+  var APP_VER = '2027.01.02-1';
   var TZ = 'Asia/Seoul';
   var API_URL = 'https://script.google.com/macros/s/AKfycbyPvhvScAcDfGqyxdK9pvr8vtewfjAkHsbRBiN04GCNbzE4HL_zZHODWPPb4xUHQb0LCw/exec';
   var ADMINS = { '소장': 'unieshaeundae+admin@gmail.com', '부소장': 'unieshaeundae+sub@gmail.com', '하우스키퍼': 'unieshaeundae+hk@gmail.com' };   // 하우스키퍼 = 야간 공용 계정 (2026-11-19, 관리자 화면 같음, 비밀번호 따로)
@@ -443,8 +443,23 @@
     } catch (e) {}
   }
   var armed = false;
-  function arm() { if (!armed) { try { history.pushState({ sup: 1 }, ''); armed = true; } catch (e) {} } }
+  function arm() { if (!armed) { try { history.pushState({ sup: 1, n: ((history.state && history.state.n) || 0) + 1 }, ''); armed = true; } catch (e) {} } }
+  // 1/2 소장님 「전부 한 칸만 뒤로가기로」: 관리자가 허브에서 눌러 들어왔을 때만 왼쪽 위 「‹ 뒤로」, 휴대폰 뒤로도 허브로 한 칸. 앱으로 바로 연 것은 그대로
+  var hubin = false;
+  function toHub() { var gone = false; window.addEventListener('pagehide', function () { gone = true; }, { once: true }); history.go(-(((history.state && history.state.n) || 0) + 1)); setTimeout(function () { if (!gone && document.visibilityState === 'visible') location.replace('../hub/'); }, 1500); }
+  function hubBtn() {
+    try {
+      if (window.parent !== window) return;
+      var r = document.referrer ? new URL(document.referrer) : null, same = r && r.origin === location.origin;
+      if (same && /\/hub\//.test(r.pathname) && history.length > 1) sessionStorage.setItem('sup_hubin', '1'); else if (!same || r.pathname !== location.pathname) sessionStorage.removeItem('sup_hubin');
+      hubin = sessionStorage.getItem('sup_hubin') === '1'; if (!hubin) return;
+      var b = document.createElement('button'), t = document.querySelector('.top-row'); b.className = 'hubin'; b.textContent = '‹ 뒤로'; b.onclick = function (e) { e.stopPropagation(); toHub(); };
+      b.style.cssText = 'flex:none;min-height:36px;padding:2px 14px 3px 10px;border:1px solid #D5DDE8;border-radius:99px;background:#fff;color:#1D3A6E;font:700 14px/1 inherit;font-family:inherit;cursor:pointer'; if (t) { t.prepend(b); var h = t.querySelector('h1'); if (h) h.style.marginRight = 'auto'; }
+      window.supToHub = toHub;
+    } catch (e) {}
+  }
   function post() {
+    hubBtn();
     // 동기화 줄: '마지막 동기화' 대신 실시간 연결 상태
     window.stamp = function () { if (Date.now() < holdMsg) return; var s = document.getElementById('sync'); if (s) s.textContent = status(); };
     setInterval(function () { try { if (!busyChg && !queue.length && !sending) stamp(); } catch (e) {} }, 2000);   // 연결 끊김·보관 건수는 2초마다 갱신
