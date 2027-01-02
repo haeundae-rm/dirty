@@ -8,7 +8,7 @@
 // 관리자 확인은 Firebase 로그인(소장·부소장 계정) + 보안 규칙. 화면의 adminTok 은 '관리자 모드' 표시용 값일 뿐
 (function () {
   'use strict';
-  var APP_VER = '2027.01.02-1';
+  var APP_VER = '2027.01.02-2';
   var TZ = 'Asia/Seoul';
   var API_URL = 'https://script.google.com/macros/s/AKfycbyPvhvScAcDfGqyxdK9pvr8vtewfjAkHsbRBiN04GCNbzE4HL_zZHODWPPb4xUHQb0LCw/exec';
   var ADMINS = { '소장': 'unieshaeundae+admin@gmail.com', '부소장': 'unieshaeundae+sub@gmail.com', '하우스키퍼': 'unieshaeundae+hk@gmail.com' };   // 하우스키퍼 = 야간 공용 계정 (2026-11-19, 관리자 화면 같음, 비밀번호 따로)
@@ -446,7 +446,7 @@
   function arm() { if (!armed) { try { history.pushState({ sup: 1, n: ((history.state && history.state.n) || 0) + 1 }, ''); armed = true; } catch (e) {} } }
   // 1/2 소장님 「전부 한 칸만 뒤로가기로」: 관리자가 허브에서 눌러 들어왔을 때만 왼쪽 위 「‹ 뒤로」, 휴대폰 뒤로도 허브로 한 칸. 앱으로 바로 연 것은 그대로
   var hubin = false;
-  function toHub() { var gone = false; window.addEventListener('pagehide', function () { gone = true; }, { once: true }); history.go(-(((history.state && history.state.n) || 0) + 1)); setTimeout(function () { if (!gone && document.visibilityState === 'visible') location.replace('../hub/'); }, 1500); }
+  function toHub(more) { var gone = false; window.addEventListener('pagehide', function () { gone = true; }, { once: true }); history.go(-(((history.state && history.state.n) || 0) + 1 + (more || 0))); setTimeout(function () { if (!gone && document.visibilityState === 'visible') location.replace('../hub/'); }, 1500); }
   function hubBtn() {
     try {
       if (window.parent !== window) return;
@@ -454,8 +454,13 @@
       if (same && /\/hub\//.test(r.pathname) && history.length > 1) sessionStorage.setItem('sup_hubin', '1'); else if (!same || r.pathname !== location.pathname) sessionStorage.removeItem('sup_hubin');
       hubin = sessionStorage.getItem('sup_hubin') === '1'; if (!hubin) return;
       var b = document.createElement('button'), t = document.querySelector('.top-row'); b.className = 'hubin'; b.textContent = '‹ 뒤로'; b.onclick = function (e) { e.stopPropagation(); toHub(); };
-      b.style.cssText = 'flex:none;min-height:36px;padding:2px 14px 3px 10px;border:1px solid #D5DDE8;border-radius:99px;background:#fff;color:#1D3A6E;font:700 14px/1 inherit;font-family:inherit;cursor:pointer'; if (t) { t.prepend(b); var h = t.querySelector('h1'); if (h) h.style.marginRight = 'auto'; }
-      window.supToHub = toHub;
+      b.style.cssText = 'flex:none;align-self:center;min-height:36px;padding:2px 14px 3px 10px;border:1px solid #D5DDE8;border-radius:99px;background:#fff;color:#1D3A6E;font:700 14px/1 inherit;font-family:inherit;cursor:pointer'; if (t) { t.prepend(b);
+        // 🏠 허브 첫 화면으로 한 번에 (1/2): 허브가 나갈 때 적어 둔 칸 수(bk_out)만큼
+        var o = null; try { if (!history.state) sessionStorage.setItem('sup_home', sessionStorage.getItem('bk_out') || ''); o = JSON.parse(sessionStorage.getItem('sup_home')); } catch (e) {}
+        if (o && o.lv > 0) { var m = document.createElement('button'); m.className = 'hubin'; m.title = '첫 화면으로'; m.setAttribute('aria-label', '첫 화면으로'); m.style.cssText = 'flex:none;align-self:center;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid #D5DDE8;border-radius:99px;background:#fff;color:#1D3A6E;cursor:pointer'; m.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7"/><path d="M6.3 9.6V19h11.4V9.6"/><path d="M10 19v-5h4v5"/></svg>';
+          m.onclick = function (e) { e.stopPropagation(); if (o.d === null) location.replace('../hub/'); else toHub(o.d); }; b.after(m); }
+        var h = t.querySelector('h1'); if (h) h.style.marginRight = 'auto'; }
+      window.supToHub = function () { toHub(); };
     } catch (e) {}
   }
   function post() {
