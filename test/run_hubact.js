@@ -76,7 +76,7 @@ async function adminIn(p, db) {
   await pM.evaluate(() => { window.__msgs = []; window.addEventListener('message', e => window.__msgs.push(e.data)); });
   ok(await until(async () => /이불장 얼룩 제거/.test(await txt(pM, '#sheet')), 10000), '활동판 목록이 바로 열림');
   ok(await pM.evaluate(() => getComputedStyle(document.querySelector('#main')).visibility === 'hidden'), '뒤 화면은 가림');
-  await pM.click('#sheet [data-x="1"]');
+  await pM.evaluate(() => document.querySelector('#sheet [data-x="1"]').click());   // 1/2: 안쪽 닫기는 숨김 (허브 띠 ‹ 뒤로 하나로)
   ok(await until(() => pM.evaluate(() => (window.__msgs || []).some(m => m && m.hub === 'close'))), '닫으면 허브에 close 알림');
 
   console.log('③ 관리자가 아니면 noadmin 알림');

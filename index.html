@@ -265,7 +265,7 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
  .amode{flex-wrap:wrap}.amode>span{flex:1 1 100%;order:3}.amode button{white-space:nowrap;flex:0 0 auto}
 }
 </style>
-<link rel="stylesheet" href="aplus.css?v=2026.12.30-2">
+<link rel="stylesheet" href="aplus.css?v=2027.01.02-1">
 </head>
 <body>
 <header class="top">
@@ -277,11 +277,11 @@ main{padding:16px 16px 48px;max-width:760px;margin:0 auto;display:flex;flex-dire
 <main id="main"><div class="notice"><strong>오늘 배정을 불러오고 있어요.</strong></div></main>
 <div id="sheet"></div>
 <script src="dlg.js?v=1"></script>
-<script src="server.js?v=2026.12.30-2"></script>
-<script src="act.js?v=2026.12.30-2"></script>
-<script src="autosup.js?v=2026.12.30-2"></script>
-<script src="autoreload.js?v=2026.12.30-2"></script>
-<script src="shim.js?v=2026.12.30-2"></script>
+<script src="server.js?v=2027.01.02-1"></script>
+<script src="act.js?v=2027.01.02-1"></script>
+<script src="autosup.js?v=2027.01.02-1"></script>
+<script src="autoreload.js?v=2027.01.02-1"></script>
+<script src="shim.js?v=2027.01.02-1"></script>
 <script>
 var plan = null, checks = {}, tab = null, dlg = null, busyChg = false, pver = 0;  // pver: 담당 변경 횟수. 변경 전에 출발한 응답의 담당 정보는 버림
 var openCards = {}, openSecs = {};
@@ -787,6 +787,7 @@ window.addEventListener('message', function(e){
   var d = e.data || {};
   if (d.rm !== 'back') return;
   if (dlg) { if (!busyChg) { dlg = null; drawDlg(); } return; }   // 열린 창 닫기
+  if (window.supToHub) { window.supToHub(); return; }   // 허브에서 들어왔으면 허브로 한 칸 (1/2)
   note('나가실 땐 휴대폰 홈 버튼(○)을 눌러 주세요');
 });
 
@@ -1792,9 +1793,9 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
 </script>
 
 <script>SupShim.post();</script>
-<script src="distcalc.js?v=2026.12.30-2"></script>
-<script src="dist.js?v=2026.12.30-2"></script>
-<script src="staff.js?v=2026.12.30-2"></script>
+<script src="distcalc.js?v=2027.01.02-1"></script>
+<script src="dist.js?v=2027.01.02-1"></script>
+<script src="staff.js?v=2027.01.02-1"></script>
 <script>
 /* 정비보조 명단 (2026-11-12): 직원 명단(staff, 직종 '정비보조')을 관리자가 관리 → 저장할 때 근무자 이름 고르기 목록(sup_meta/roster)도 맞춤
    재직·입사 진행 = 이름 목록에 넣음, 퇴사 = 이름 목록에서 뺌. 최근 근무했는데 명단에 없는 이름은 눌러서 추가 */
@@ -1854,7 +1855,12 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
   try {
     var m = /[?&]hub=(\w+)/.exec(location.search); if (!m || m[1] !== 'act') return;
     document.documentElement.classList.add('hubmode');
-    var st = document.createElement('style'); st.textContent = 'html.hubmode body>header.top,html.hubmode #main{visibility:hidden}html.hubmode body{background:var(--bg,#F6F4F1)}'; document.head.appendChild(st);
+    // 1/2: 뒤로는 허브 띠의 「‹ 뒤로」 하나로. 누르면 이 안에서 한 칸(체크 창 → 도면 → 목록), 목록이면 허브가 닫음
+    var inTop = function(){ return document.querySelector('.ac .ac-top button:not([data-x])'); }, inAsk = function(){ return document.querySelector('#sheet button[data-ac="askx"]'); };
+    window.hubDepth = function(){ var b = inTop(); return (inAsk() ? 1 : 0) + (!b ? 0 : b.getAttribute('data-ac') === 'pickx' ? 2 : 1); };
+    window.hubStep = function(){ var b = inAsk() || inTop(); if (b) b.click(); };
+    try { new MutationObserver(function(){ if (parent.Back) parent.Back.sync(); }).observe(document.getElementById('sheet'), { childList: true, subtree: true }); } catch (e) {}
+    var st = document.createElement('style'); st.textContent = 'html.hubmode .ac-top button{display:none}html.hubmode body>header.top,html.hubmode #main{visibility:hidden}html.hubmode body{background:var(--bg,#F6F4F1)}'; document.head.appendChild(st);
     var opened = false, t0 = Date.now();
     var iv = setInterval(function(){
       try {
@@ -1875,7 +1881,7 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
 </script>
 <script>
 /* 허브 '더티 · 활동'에서 정비보조별 진행 보기·수정 (2026-11-21): 주소에 ?hub=sup 이 있으면 — 관리자 로그인이 확인되면 '관리자' 탭(정비보조별 남은 더티 · 추가 · 근무 종료 · 수량 수정 · 출퇴근)으로 열고,
-   정비보조 이름 탭을 누르면 대신 체크. '관리자 모드 끄기'는 숨김 (허브 창은 허브의 ✕ 로 닫음). 저장된 탭은 안 바꿈. 주소에 ?hub=sup 이 없으면 아무것도 안 함 (정비보조 휴대폰 영향 없음) */
+   정비보조 이름 탭을 누르면 대신 체크. '관리자 모드 끄기'는 숨김 (허브 창은 허브의 ‹ 뒤로 로 닫음). 저장된 탭은 안 바꿈. 주소에 ?hub=sup 이 없으면 아무것도 안 함 (정비보조 휴대폰 영향 없음) */
 (function(){
   try {
     var m = /[?&]hub=(\w+)/.exec(location.search); if (!m || m[1] !== 'sup') return;
@@ -1901,6 +1907,6 @@ setInterval(function(){ if (document.visibilityState === 'visible') refresh(); }
   } catch (e) {}
 })();
 </script>
-<script type="module" src="boot.js?v=2026.12.30-2"></script>
+<script type="module" src="boot.js?v=2027.01.02-1"></script>
 </body>
 </html>
