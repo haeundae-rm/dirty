@@ -57,7 +57,7 @@ async function phone(browser, db, name, opts) {
       // 구독은 진짜처럼: 버리기 전까지 같은 토큰, 버리고 새로 받으면 끝에 -r1, -r2 …
       const g = k => localStorage.getItem(k), pm = { getSubscription: async () => (g('__sub') === '0' ? null : { unsubscribe: async () => { localStorage.setItem('__sub', '0'); return true; } }) };
       window.__subTok = () => { if (g('__sub') === '0') { localStorage.setItem('__sub', '1'); localStorage.setItem('__subN', String(Number(g('__subN') || 0) + 1)); } return Number(g('__subN') || 0) ? '-r' + g('__subN') : ''; };
-      const reg = { fake: 1, pushManager: pm };
+      const reg = { fake: 1, scope: 'https://haeundae-rm.github.io/dirty/', pushManager: pm };
       navigator.serviceWorker.register = async () => reg;
       Object.defineProperty(navigator.serviceWorker, 'ready', { configurable: true, get: () => Promise.resolve(reg) });
     } catch (e) { console.log('stub fail ' + e); }
@@ -143,11 +143,19 @@ const openSec = async (p, sec, sel) => until(async () => { await p.evaluate(s =>
 
   console.log('⑤-4 서버가 보냈는데 못 받은 알림 → dreq_miss (허브 첫 화면에 이름)');
   const re = async () => { await pK.reload(); await until(async () => /남은 더티/.test(await txt(pK, '.sum'))); }, sid = m => (Date.now() - m * 60e3) + '-0', miss = () => db.docs.get('dreq_miss/' + uidK);
-  await pK.evaluate(() => localStorage.setItem('dust_push_miss', JSON.stringify({ since: Date.now() - 36e5, n: 0 })));
-  const S3 = [sid(90), sid(20), sid(10), sid(0)]; await db.serverWrite('dreq_sent/' + uidK, { sids: S3 }); await re();
-  ok(await until(async () => miss() && miss().miss === 2 && miss().name === '박보조', 5000), '2번 이어서 못 받음 (켜지기 전 · 방금 보낸 것은 안 셈)');
-  await pK.evaluate(async x => { const c = await caches.open('dreq-push'); await c.put(location.origin + '/dirty/__got/' + x, new Response('1')); }, S3[2]); await re();
-  ok(await until(async () => miss().miss === 0, 5000), '하나라도 받으면 0');
+  const SW = m => pK.evaluate(async t => { const c = await caches.open('dreq-push-sw'); await c.put('https://haeundae-rm.github.io/dirty/__sw/2', new Response(String(t))); }, Date.now() - m * 60e3);
+  const got = x => pK.evaluate(async x => { const c = await caches.open('dreq-push'); await c.put(location.origin + '/dirty/__got/' + x, new Response('1')); }, x);
+  const sus = () => pK.evaluate(() => (JSON.parse(localStorage.getItem('dust_push_miss') || '{}').sus || 0)), later = () => pK.evaluate(() => { const M = JSON.parse(localStorage.getItem('dust_push_miss')); M.sus -= 4 * 60e3; localStorage.setItem('dust_push_miss', JSON.stringify(M)); });
+  const sent = L => db.serverWrite('dreq_sent/' + uidK, { sids: L });
+  const S3 = [sid(90), sid(40), sid(10), sid(0)]; await sent(S3);
+  await pK.evaluate(() => localStorage.setItem('dust_push_miss', '{"since":1,"n":5}')); await re();
+  ok(await until(async () => miss() && miss().miss === 0, 5000), '받은 표시를 못 남기는 옛 sw 는 안 셈 + 전에 잘못 뜬 경고는 지움');
+  await SW(60); await sent([sid(90), sid(10.6), sid(10.3), sid(10)]); await re(); ok(await until(async () => miss().miss === 1, 5000), '1분 안에 몰려 온 3건은 한 번 → 경고 아님');
+  await sent(S3); await re(); ok(await until(async () => await sus() > 0, 5000) && miss().miss < 2, '2번 못 받아도 바로는 안 알림');
+  await later(); await re(); ok(await until(async () => miss().miss === 2 && miss().name === '박보조', 5000), '3분 뒤에도 그대로 → 경고 (sw 바뀌기 전 · 방금 보낸 것은 안 셈)');
+  await pK.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { dreqGot: 1 } }))); ok(await until(async () => miss().miss === 0, 5000), '앱이 열린 채 하나 받으면 바로 지움');
+  await re(); await until(async () => await sus() > 0, 5000); await later(); await re(); ok(await until(async () => miss().miss === 2, 5000), '(다시 경고)');
+  await got(S3[3]); await re(); ok(await until(async () => miss().miss === 0, 5000), '앱이 닫힌 사이 받은 것도 → 열면 바로 0');
 
   console.log('⑥ 다른 휴대폰: 허용 안 함(차단)');
   const pP = await phone(browser, db, '박보조');
